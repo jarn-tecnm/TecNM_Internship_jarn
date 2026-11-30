@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
+import TecnmModal from '@/components/common/TecnmModal.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { formValues, requestValues } from './fields'
 import { errorMessage, fieldErrors, fileError, uncertain, write } from './researchApi'
@@ -8,7 +9,7 @@ import ResearchFields from './ResearchFields.vue'
 
 const props = defineProps({
   title: String, fields: Array, row: Object, context: Object, groups: Object, path: String, method: String,
-  submitLabel: { type: String, default: 'Guardar' }, confirmation: String, multipart: Boolean, submitRequest: Function,
+  submitLabel: { type: String, default: 'Guardar' }, confirmation: String, multipart: Boolean, dialog: Boolean, hint: String, submitRequest: Function,
 })
 const emit = defineEmits(['saved', 'cancel', 'verify'])
 const { confirm } = useConfirm()
@@ -96,19 +97,23 @@ async function save() {
 }
 </script>
 <template>
-  <form ref="form" class="research-editor" @submit.prevent="save">
-    <h2 v-if="title">{{ title }}</h2>
-    <p v-if="problem" role="alert" tabindex="-1" class="tecnm-alert tecnm-alert-danger">{{ problem }}</p>
-    <div v-if="needsVerification" class="research-field">
-      <p>El servidor pudo haber aplicado el cambio. Revisa el estado actualizado antes de repetir la acción.</p>
-      <label><input type="checkbox" @change="needsVerification = !$event.target.checked"> Ya revisé el estado y necesito reintentar.</label>
-    </div>
-    <fieldset :disabled="busy">
-      <ResearchFields :fields="fields" :values="values" :context="context" :groups="groups" :errors="fieldsWithErrors" />
-      <div class="research-actions">
-        <button type="submit" class="tecnm-btn tecnm-btn-primary" :disabled="needsVerification">{{ busy ? 'Procesando…' : submitLabel }}</button>
-        <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="cancel">Cancelar</button>
+  <component :is="dialog ? TecnmModal : 'div'"
+    v-bind="dialog ? { modelValue: true, title, closable: !busy, wide: true } : {}" @close="cancel">
+    <form ref="form" class="research-editor" @submit.prevent="save">
+      <h2 v-if="title && !dialog" class="tecnm-card-title">{{ title }}</h2>
+      <p v-if="hint">{{ hint }}</p>
+      <p v-if="problem" role="alert" tabindex="-1" class="tecnm-alert tecnm-alert-danger">{{ problem }}</p>
+      <div v-if="needsVerification" class="research-field">
+        <p>El servidor pudo haber aplicado el cambio. Revisa el estado actualizado antes de repetir la acción.</p>
+        <label><input type="checkbox" @change="needsVerification = !$event.target.checked"> Ya revisé el estado y necesito reintentar.</label>
       </div>
-    </fieldset>
-  </form>
+      <fieldset :disabled="busy">
+        <ResearchFields :fields="fields" :values="values" :context="context" :groups="groups" :errors="fieldsWithErrors" />
+        <div class="tecnm-form-actions">
+          <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="cancel">Cancelar</button>
+          <button type="submit" class="tecnm-btn tecnm-btn-primary" :disabled="needsVerification">{{ busy ? 'Procesando…' : submitLabel }}</button>
+        </div>
+      </fieldset>
+    </form>
+  </component>
 </template>

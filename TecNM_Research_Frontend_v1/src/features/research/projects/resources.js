@@ -29,7 +29,7 @@ export const projectFilters = [
 ]
 
 export const resources = [
-  { key: 'projects', title: 'Proyectos', path: '/proyectos', api: '/projects', idKey: 'projectId', ...project,
+  { key: 'projects', title: 'Proyectos', subtitle: 'Consulta y seguimiento de proyectos de investigación', path: '/proyectos', api: '/projects', idKey: 'projectId', ...project,
     record: true, create: true, edit: true, remove: true, restore: true, active: true, visibility: true, adminLifecycle: true,
     createPath: '/proyectos/nuevo', createScope: access.createProject,
     fields: fields.Project, createFields: fields.CreateProject, groups: { initialLead: fields.InitialProjectLead },

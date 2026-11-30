@@ -30,7 +30,7 @@ export const resources = [
   researcherSection('degrees', 'Formación académica', fields.ResearchersDegrees, ['degreeTitle', 'institutionName', 'graduationYear'], { create: true, edit: true, remove: true, restore: true }),
   researcherSection('experiences', 'Experiencia', fields.ResearchersExperiences, ['positionTitle', 'organizationName', 'startsOn', 'endsOn'], { create: true, edit: true, remove: true, restore: true }),
   researcherSection('research-lines', 'Líneas de investigación', fields.ResearchersResearchLines, ['researchLineId', 'isActive'], { create: true, remove: true, restore: true }),
-  { key: 'students', title: 'Estudiantes', path: '/estudiantes', api: '/students', idKey: 'studentId',
+  { key: 'students', title: 'Estudiantes', subtitle: 'Consulta de perfiles y datos académicos', path: '/estudiantes', api: '/students', idKey: 'studentId',
     listScope: access.administration, ...person, columns: ['studentNumber', 'academicProgramId', 'semester', 'isActive'],
     filters: [search, reference('academicProgramId', 'Programa académico', 'academic-programs'), ...adminFilter],
     fields: fields.Students, record: true, create: true, edit: true, remove: true, restore: true },

@@ -121,13 +121,11 @@ async function change(row, visibility) {
       @saved="close(true)" @cancel="close()" @verify="revision++" />
     <ResearchTable :path="path" :columns="columns" :revision="revision">
       <template #actions="{ row }">
-        <div class="research-actions">
-          <DownloadButton :path="path + '/' + row.id + '/download'" :name="row.originalFileName" />
-          <template v-if="writable && !frozen">
-            <button type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="acting" @click="change(row, true)">{{ row.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
-            <button v-if="!row.isCurrent" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="acting" @click="change(row, false)">Hacer vigente</button>
-          </template>
-        </div>
+        <DownloadButton :path="path + '/' + row.id + '/download'" :name="row.originalFileName" />
+        <template v-if="writable && !frozen">
+          <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, true)">{{ row.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
+          <button v-if="!row.isCurrent" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, false)">Hacer vigente</button>
+        </template>
       </template>
     </ResearchTable>
   </section>

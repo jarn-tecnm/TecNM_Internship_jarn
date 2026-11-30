@@ -1,5 +1,7 @@
 # Comportamiento común del frontend
 
+Aplicar la [especificación de homologación visual](11-Homologacion-visual.md) para el diseño y la interacción.
+
 ## Navegación y acceso
 
 Vue 3 con Composition API, Vue Router, Pinia para la sesión y el cliente HTTP de `src/services/api.js`. Organizar vistas y componentes por módulo. Usar el diseño institucional y los controles comunes existentes para tablas, paginación, confirmación y selección. Mostrar textos de interfaz en español de México.

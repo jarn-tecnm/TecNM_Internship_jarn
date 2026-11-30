@@ -115,15 +115,50 @@ export const labelFor = key => {
   return wordLabels[normalized] || normalized.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, initial => initial.toUpperCase())
 }
 
+const mexicoDate = new Intl.DateTimeFormat('es-MX', {
+  day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Mexico_City',
+})
+const calendarDate = new Intl.DateTimeFormat('es-MX', {
+  day: '2-digit', month: 'long', year: 'numeric', timeZone: 'UTC',
+})
+const mexicoTime = new Intl.DateTimeFormat('es-MX', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'America/Mexico_City',
+})
+function dateLabel(date, formatter) {
+  const parts = Object.fromEntries(formatter.formatToParts(date).map(({ type, value }) => [type, value]))
+  return parts.day + '/' + parts.month[0].toUpperCase() + parts.month.slice(1) + '/' + parts.year
+}
+
+export function badgeFor(key, value) {
+  if (value == null || value === '') return null
+  if (key === 'isActive' && typeof value === 'boolean') return { status: value }
+  if (key === 'isVisible' && typeof value === 'boolean')
+    return { type: value ? 'approved' : 'neutral', label: value ? 'Visible' : 'Oculto' }
+  if (key === 'isCurrent' && typeof value === 'boolean')
+    return { type: value ? 'approved' : 'neutral', label: value ? 'Vigente' : 'Histórico' }
+  if (['processingStatus', 'statusName'].includes(key) && typeof value === 'string') {
+    const status = value.toLowerCase()
+    const type = {
+      completed: 'approved', abierta: 'approved', withdrawn: 'rejected', inactiva: 'rejected',
+      in_process: 'pending', programada: 'pending',
+    }[status] || 'neutral'
+    return { type, label: formatValue(value, key) }
+  }
+  return null
+}
+
 export function formatValue(value, key) {
   if (value == null || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Sí' : 'No'
   if (typeof value === 'object') return value.name || value.label || value.title || value.code || (Array.isArray(value) ? value.length : '—')
   if (typeof value === 'string' && datetimeFields.test(camelKey(key)) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
     const date = new Date(value)
-    if (Number.isFinite(date.getTime())) return date.toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Mexico_City' }) + ' (CDMX)'
+    if (Number.isFinite(date.getTime())) return dateLabel(date, mexicoDate) + ' · ' + mexicoTime.format(date) + ' (CDMX)'
   }
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('/')
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value + 'T00:00:00Z')
+    if (Number.isFinite(date.getTime())) return dateLabel(date, calendarDate)
+  }
   if (typeof value === 'number' && key.toLowerCase().includes('percentage')) return value + ' %'
   if (typeof value === 'number' && /amount|total|cost|quantity/i.test(key))
     return new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 }).format(value)

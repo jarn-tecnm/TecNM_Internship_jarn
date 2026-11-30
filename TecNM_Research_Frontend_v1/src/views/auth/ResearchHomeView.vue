@@ -16,8 +16,14 @@ async function closeAll() {
 }
 </script>
 <template>
-  <section class="tecnm-card research-access">
-    <h1>Investigación · TecNM Monclova</h1>
+  <section class="research-page">
+    <header class="tecnm-actions-bar">
+      <div>
+        <h1 class="tecnm-page-title">Investigación · TecNM Monclova</h1>
+        <p class="tecnm-page-subtitle">Proyectos, consulta y gestión académica</p>
+      </div>
+    </header>
+    <div class="tecnm-card"><div class="tecnm-card-body">
     <p>Bienvenido, {{ auth.userDisplayName }}.</p>
     <p v-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">{{ error }}</p>
     <p>Roles: {{ auth.roleLabel }}</p>
@@ -32,5 +38,6 @@ async function closeAll() {
         <router-link v-for="item in adminLinks" :key="item.to" :to="item.to">{{ item.label }}</router-link>
       </nav>
     </section>
+    </div></div>
   </section>
 </template>

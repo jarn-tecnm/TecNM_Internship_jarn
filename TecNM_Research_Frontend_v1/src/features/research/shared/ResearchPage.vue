@@ -206,6 +206,7 @@ function displayName(row) {
 const title = computed(() => props.mode === 'create' ? 'Registrar proyecto' : detail.value ? displayName(record.value) : props.config.title)
 
 function openCreate() {
+  if (editor.value) return
   if (props.config.createPath) {
     void router.push(props.config.createPath)
     return
@@ -214,9 +215,11 @@ function openCreate() {
     title: props.config.createLabel || 'Agregar registro', confirmation: props.config.createConfirmation }
 }
 function openEdit() {
+  if (editor.value) return
   editor.value = { fields: props.config.fields, row: record.value, method: 'put', path: fullApi.value, title: 'Editar registro' }
 }
 function openAction(action) {
+  if (editor.value) return
   if (!action.fields) {
     void mutate(action.method, fill(action.api, params.value), action.body, action.label, action.confirmation)
     return
@@ -319,9 +322,29 @@ const permittedDocumentTypes = computed(() => {
 </script>
 
 <template>
-  <section class="tecnm-card research-page">
-    <router-link v-if="back" :to="back" class="research-back">Volver</router-link>
-    <h1 ref="heading" tabindex="-1">{{ title }}</h1>
+  <section class="research-page">
+    <header class="tecnm-actions-bar">
+      <div>
+        <router-link v-if="back" :to="back" class="research-back">Volver</router-link>
+        <h1 ref="heading" tabindex="-1" class="tecnm-page-title">{{ title }}</h1>
+        <p v-if="config.subtitle && mode === 'list'" class="tecnm-page-subtitle">{{ config.subtitle }}</p>
+      </div>
+      <div v-if="mode === 'list' && (canCreate || actions.length)" class="tecnm-page-actions">
+        <button v-if="canCreate" class="tecnm-btn tecnm-btn-primary" type="button" @click="openCreate">
+          <span aria-hidden="true">＋</span> {{ config.createLabel || (config.key === 'projects' ? 'Nuevo proyecto' : 'Agregar registro') }}
+        </button>
+        <button v-for="action in actions" :key="action.label" type="button"
+          class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
+      </div>
+      <div v-if="detail && record && !detailsError && (config.download || rowEditable(record) || actions.length)" class="tecnm-page-actions">
+        <DownloadButton v-if="config.download" :path="fill(config.download, params)" :name="record.originalFileName" />
+        <button v-if="rowEditable(record) && config.edit" class="tecnm-btn tecnm-btn-primary" type="button" @click="openEdit">Editar</button>
+        <button v-if="!hasEditor && changeLifecycle(record) && config.active" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('active', !record.isActive)">{{ record.isActive ? 'Desactivar' : 'Activar' }}</button>
+        <button v-if="!hasEditor && changeLifecycle(record) && config.visibility" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('visibility', !record.isVisible)">{{ record.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
+        <button v-if="!hasEditor && changeLifecycle(record) && config.remove" class="tecnm-btn tecnm-btn-danger" type="button" :disabled="running" @click="remove(record)">Dar de baja</button>
+        <button v-for="action in actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
+      </div>
+    </header>
     <nav v-if="linkOptions.length && (detail || !config.record)" class="research-section-nav" aria-label="Secciones">
       <router-link v-for="link in linkOptions" :key="link.to" :to="link.to">{{ link.label }}</router-link>
     </nav>
@@ -345,59 +368,48 @@ const permittedDocumentTypes = computed(() => {
       <p v-if="detailsError" role="alert" class="tecnm-alert tecnm-alert-danger">
         {{ detailsError }} <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="revision++">Reintentar</button>
       </p>
-      <template v-if="record && !detailsError">
-        <ResearchFacts :record="record" :columns="detailFields" />
-        <div class="research-actions">
-          <DownloadButton v-if="config.download" :path="fill(config.download, params)" :name="record.originalFileName" />
-          <button v-if="!hasEditor && rowEditable(record) && config.edit" class="tecnm-btn tecnm-btn-primary" type="button" @click="openEdit">Editar</button>
-          <button v-if="!hasEditor && changeLifecycle(record) && config.active" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('active', !record.isActive)">{{ record.isActive ? 'Desactivar' : 'Activar' }}</button>
-          <button v-if="!hasEditor && changeLifecycle(record) && config.visibility" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('visibility', !record.isVisible)">{{ record.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
-          <button v-if="!hasEditor && changeLifecycle(record) && config.remove" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="remove(record)">Dar de baja</button>
-          <button v-for="action in hasEditor ? [] : actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
+      <section v-if="record && !detailsError" class="tecnm-card">
+        <div class="tecnm-card-body">
+          <ResearchFacts :record="record" :columns="detailFields" />
+          <div v-if="config.publicOutput" class="research-actions">
+            <router-link v-if="record.projectId" :to="'/consulta/proyectos/' + record.projectId">Consultar proyecto publicado</router-link>
+            <a v-if="safeExternal(record.externalUrl)" :href="safeExternal(record.externalUrl)" target="_blank" rel="noopener noreferrer">Abrir publicación externa</a>
+          </div>
+          <div v-if="config.publicDocuments && record.documents?.length" class="research-block">
+            <h2>Documentos publicados</h2>
+            <ul class="research-fact-list">
+              <li v-for="item in record.documents" :key="item.id">
+                {{ item.title }} <DownloadButton :path="fullApi + '/documents/' + item.id + '/download'" :name="item.title" />
+              </li>
+            </ul>
+          </div>
         </div>
-        <div v-if="config.publicOutput" class="research-actions">
-          <router-link v-if="record.projectId" :to="'/consulta/proyectos/' + record.projectId">Consultar proyecto publicado</router-link>
-          <a v-if="safeExternal(record.externalUrl)" :href="safeExternal(record.externalUrl)" target="_blank" rel="noopener noreferrer">Abrir publicación externa</a>
-        </div>
-        <div v-if="config.publicDocuments && record.documents?.length" class="research-block">
-          <h2>Documentos publicados</h2>
-          <ul class="research-fact-list">
-            <li v-for="item in record.documents" :key="item.id">
-              {{ item.title }} <DownloadButton :path="fullApi + '/documents/' + item.id + '/download'" :name="item.title" />
-            </li>
-          </ul>
-        </div>
-      </template>
+      </section>
     </template>
 
     <template v-else>
-      <div class="research-actions">
-        <button v-if="canCreate && !editor" class="tecnm-btn tecnm-btn-primary" type="button" @click="openCreate">{{ config.createLabel || (config.key === 'projects' ? 'Nuevo proyecto' : 'Agregar registro') }}</button>
-        <button v-for="action in hasEditor ? [] : actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
-      </div>
       <p v-if="config.create && editable && !canCreate && config.fields?.some(field => !sourceAvailable(field))">
         Esta cuenta necesita acceso a las opciones requeridas para registrar el recurso.
       </p>
       <ResearchFacts v-if="selected" :record="selected" />
     </template>
 
-    <p v-if="editor?.decision">Selecciona un oficio de tipo «Autorización académica» previamente asociado al proyecto.</p>
     <ResearchForm v-if="editor" :key="editor.title" v-bind="editor" :context="editorContext"
+      :dialog="!editor.confirmation && config.key !== 'projects'"
+      :hint="editor.decision ? 'Selecciona un oficio de tipo «Autorización académica» previamente asociado al proyecto.' : undefined"
       @saved="saved" @cancel="editor = null" @verify="revision++" />
 
     <ResearchTable v-if="mode === 'list' && config.api && !config.report" :path="fullApi" :columns="rowColumns"
-      :filters="filters" :context="context" :row-link="rowPath" :revision="revision" sync-query>
+      :filters="filters" :context="context" :row-link="config.record ? rowPath : undefined" :revision="revision" sync-query>
       <template v-if="config.download || config.remove || config.restore || config.localDetails" #actions="{ row }">
-        <div class="research-actions">
           <button v-if="config.localDetails" type="button" class="tecnm-btn tecnm-btn-secondary" @click="selected = row">Ver detalle</button>
           <DownloadButton v-if="config.download" :path="fill(config.download, { ...params, id: row.id })" :name="row.originalFileName" />
-          <button v-if="changeLifecycle(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-secondary"
+          <button v-if="changeLifecycle(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-success"
             :disabled="running" @click="remove(row, true)">Restaurar</button>
           <button v-else-if="config.adminLifecycle && auth.isAdmin && route.query.includeDeleted === 'true' && row.isActive === false"
             type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="checkProjectDeletion(row)">Revisar baja</button>
-          <button v-else-if="rowEditable(row) && config.remove && !config.record" type="button" class="tecnm-btn tecnm-btn-secondary"
+          <button v-else-if="rowEditable(row) && config.remove && !config.record" type="button" class="tecnm-btn tecnm-btn-danger"
             :disabled="running" @click="remove(row)">Revocar</button>
-        </div>
       </template>
     </ResearchTable>
     <TemplateVersions v-if="config.templateVersions && mode === 'list'" />

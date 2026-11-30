@@ -16,5 +16,6 @@ Aplican a `TecNM_Research_Frontend_v1` y complementan los contratos REST de Inve
 | [08. Finanzas y productos](08-Finanzas-productos.md) | Partidas, financiamiento, gastos, productos y autores |
 | [09. Consulta, reportes y auditoría](09-Consulta-reportes-auditoria.md) | Directorio público, descargas, exportaciones y visor de auditoría |
 | [10. Implementación y aceptación](10-Implementacion-y-aceptacion.md) | Orden de entregas, rutas REST, políticas y pruebas integradas |
+| [11. Homologación visual](11-Homologacion-visual.md) | Estándar compartido con Residencias para navegación, cabeceras, tablas y formularios |
 
-La [especificación de autenticación del frontend](00-Autenticacion.md) rige el acceso institucional, las rutas de sesión y sus estados. En la base revisada existen pantallas enrutadas de acceso, inicio y listado/descarga de plantillas. Las demás pantallas se implementarán sobre la API publicada en `8b47038`. Para preparar cada módulo, usar la guía de arriba y el [plan](../../../TecNM_Research_Backend_v1/Docs/Specs/PLAN-IMPLEMENTACION.md).
+La [especificación de autenticación del frontend](00-Autenticacion.md) rige el acceso institucional, las rutas de sesión y sus estados. Para mantener las pantallas use la guía de implementación, la especificación de homologación y el [plan](../../../TecNM_Research_Backend_v1/Docs/Specs/PLAN-IMPLEMENTACION.md).

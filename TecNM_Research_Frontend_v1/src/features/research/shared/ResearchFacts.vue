@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
-import { formatValue, labelFor } from './fields'
+import TecnmBadge from '@/components/common/TecnmBadge.vue'
+import { badgeFor, formatValue, labelFor } from './fields'
 
 const props = defineProps({ record: [Object, Array], columns: Array })
 const hidden = new Set(['storageKey', 'deletedBy', 'updatedBy', 'displayOrder', 'snapshot', 'sha256'])
@@ -22,6 +23,7 @@ const entries = computed(() => (props.columns || Object.keys(props.record || {})
           </li>
         </ul>
         <ResearchFacts v-else-if="value && typeof value === 'object' && !Array.isArray(value)" :record="value" />
+        <TecnmBadge v-else-if="badgeFor(key, value)" v-bind="badgeFor(key, value)" />
         <span v-else>{{ Array.isArray(value) ? 'Sin registros' : formatValue(value, key) }}</span>
       </dd>
     </div>

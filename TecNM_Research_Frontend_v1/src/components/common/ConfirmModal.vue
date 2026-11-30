@@ -50,7 +50,7 @@ function handleKey(event) {
     <div
       v-if="isVisible"
       ref="dialog"
-      class="modal-backdrop active"
+      class="modal-backdrop active research-confirm-backdrop"
       role="dialog"
       aria-modal="true"
       aria-labelledby="research-confirm-title"

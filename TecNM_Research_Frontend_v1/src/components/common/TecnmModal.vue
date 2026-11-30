@@ -1,26 +1,18 @@
 <script setup>
-import { onMounted, onUnmounted, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    default: false,
-  },
-  title: {
-    type: String,
-    default: '',
-  },
-  maxWidth: {
-    type: String,
-    default: '640px',
-  },
-  closable: {
-    type: Boolean,
-    default: true,
-  },
+  modelValue: Boolean,
+  title: { type: String, default: '' },
+  maxWidth: { type: String, default: '' },
+  closable: { type: Boolean, default: true },
+  wide: Boolean,
 })
-
 const emit = defineEmits(['update:modelValue', 'close'])
+const dialog = ref(null)
+const titleId = useId()
+let previousFocus
+let previousOverflow
 
 function close() {
   if (!props.closable) return
@@ -28,85 +20,63 @@ function close() {
   emit('close')
 }
 
-function handleKeyDown(e) {
-  if (e.key === 'Escape' && props.modelValue && props.closable) {
+function closeEffects() {
+  if (previousOverflow === undefined) return
+  document.body.style.overflow = previousOverflow
+  previousOverflow = undefined
+  const opener = previousFocus
+  previousFocus = null
+  nextTick(() => { if (opener?.isConnected) opener.focus() })
+}
+
+watch(() => props.modelValue, async visible => {
+  if (!visible) {
+    closeEffects()
+    return
+  }
+  previousFocus = document.activeElement
+  previousOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+  await nextTick()
+  dialog.value?.focus()
+}, { immediate: true })
+
+function handleKey(event) {
+  if (event.key === 'Escape') {
+    event.preventDefault()
     close()
+  }
+  if (event.key !== 'Tab') return
+  const controls = [...dialog.value.querySelectorAll('a[href], button, input, select, textarea, [tabindex="0"]')]
+    .filter(control => !control.matches(':disabled') && control.getClientRects().length)
+  const active = document.activeElement
+  const first = controls[0]
+  const last = controls.at(-1)
+  if (!first || (event.shiftKey ? active === first || active === dialog.value : active === last)) {
+    event.preventDefault()
+    const target = event.shiftKey ? last : first
+    target?.focus()
   }
 }
 
-watch(
-  () => props.modelValue,
-  (val) => {
-    if (val) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
-  }
-)
-
-onMounted(() => {
-  window.addEventListener('keydown', handleKeyDown)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown)
-  document.body.style.overflow = ''
-})
+onBeforeUnmount(closeEffects)
 </script>
 
 <template>
   <Teleport to="body">
     <Transition name="modal-fade">
-      <div
-        v-if="modelValue"
-        class="modal-backdrop active"
-        role="dialog"
-        aria-modal="true"
-        @click.self="close"
-      >
-        <div class="modal-card" :style="{ maxWidth: maxWidth }">
+      <div v-if="modelValue" class="modal-backdrop active" @click.self="close">
+        <div ref="dialog" class="modal-card research-modal-card" :class="{ 'research-modal-wide': wide }"
+          :style="maxWidth ? { maxWidth } : undefined" role="dialog" aria-modal="true"
+          :aria-labelledby="titleId" tabindex="-1" @keydown="handleKey">
           <div class="tecnm-modal-header">
-            <h3 class="tecnm-modal-title">
-              <slot name="title">{{ title }}</slot>
-            </h3>
-            <button
-              v-if="closable"
-              type="button"
-              class="tecnm-modal-close"
-              aria-label="Cerrar"
-              @click="close"
-            >
-              &times;
-            </button>
+            <h3 :id="titleId" class="tecnm-modal-title"><slot name="title">{{ title }}</slot></h3>
+            <button v-if="closable" type="button" class="tecnm-modal-close" aria-label="Cerrar" @click="close">&times;</button>
           </div>
-
-          <div class="tecnm-card-body" style="padding: 1.25rem 0;">
-            <slot />
-          </div>
-
-          <div v-if="$slots.footer" class="tecnm-modal-footer">
-            <slot name="footer" />
-          </div>
+          <div class="tecnm-card-body research-modal-body"><slot /></div>
+          <div v-if="$slots.footer" class="tecnm-modal-footer"><slot name="footer" /></div>
         </div>
       </div>
     </Transition>
   </Teleport>
 </template>
-
-<style scoped>
-.modal-fade-enter-active,
-.modal-fade-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.modal-fade-enter-from,
-.modal-fade-leave-to {
-  opacity: 0;
-}
-
-.modal-fade-enter-from .modal-card,
-.modal-fade-leave-to .modal-card {
-  transform: scale(0.96) translateY(-10px);
-}
-</style>

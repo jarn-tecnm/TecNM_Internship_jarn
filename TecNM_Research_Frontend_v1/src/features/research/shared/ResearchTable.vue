@@ -1,9 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import TecnmBadge from '@/components/common/TecnmBadge.vue'
+import TecnmTableToolbar from '@/components/common/TecnmTableToolbar.vue'
 import TecnmPagination from '@/components/common/TecnmPagination.vue'
 import ResearchFields from './ResearchFields.vue'
-import { filterValues, formatValue, formValues, labelFor } from './fields'
+import { badgeFor, filterValues, formatValue, formValues, labelFor } from './fields'
 import { emptyPage, errorMessage, isCanceled, pageSize, read } from './researchApi'
 
 const props = defineProps({
@@ -12,6 +14,8 @@ const props = defineProps({
 })
 const route = useRoute()
 const router = useRouter()
+const hasSearch = computed(() => props.filters.some(([key]) => key === 'search'))
+const extraFilters = computed(() => props.filters.filter(([key]) => key !== 'search'))
 const queryFilters = computed(() => props.filters.filter(([, , , options]) => !options?.private))
 const queryDefaults = () => Object.fromEntries(queryFilters.value.map(([key]) => [key, typeof route.query[key] === 'string' ? route.query[key] : '']))
 const initialPage = () => Math.max(1, Number.parseInt(route.query.p, 10) || 1)
@@ -31,13 +35,24 @@ watch(() => route.query, () => {
 })
 
 async function changePage(number) {
-  const query = Object.fromEntries(queryFilters.value
+  const query = { ...route.query }
+  for (const [key] of queryFilters.value) delete query[key]
+  delete query.p
+  Object.assign(query, Object.fromEntries(queryFilters.value
     .filter(([key]) => applied.value[key] !== undefined)
-    .map(([key]) => [key, String(applied.value[key])]))
+    .map(([key]) => [key, String(applied.value[key])])))
   if (number > 1) query.p = String(number)
   if (props.syncQuery) await router.replace({ query })
   page.value = number
 }
+function search(term) {
+  filter.value.search = term
+  applied.value = { ...applied.value }
+  if (term) applied.value.search = term
+  else delete applied.value.search
+  void changePage(1)
+}
+
 function apply() {
   applied.value = filterValues(props.filters, filter.value)
   void changePage(1)
@@ -71,37 +86,52 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
 </script>
 
 <template>
-  <form v-if="filters.length" class="research-filters" @submit.prevent="apply">
-    <ResearchFields :fields="filters" :values="filter" :context="context" />
-    <div class="research-actions">
-      <button type="submit" class="tecnm-btn tecnm-btn-primary">Aplicar filtros</button>
-      <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="reset">Limpiar</button>
+  <section class="tecnm-card research-list-card">
+    <form v-if="filters.length" @submit.prevent="apply">
+      <TecnmTableToolbar v-model="filter.search" :show-search="hasSearch" @search="search">
+        <template v-if="extraFilters.length" #filters>
+          <ResearchFields :fields="extraFilters" :values="filter" :context="context" />
+        </template>
+        <template #actions>
+          <button v-if="extraFilters.length" type="submit" class="tecnm-btn tecnm-btn-primary tecnm-btn-sm">Aplicar filtros</button>
+          <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="reset">Limpiar</button>
+        </template>
+      </TecnmTableToolbar>
+    </form>
+    <div class="tecnm-card-body">
+      <p v-if="error" role="alert" class="tecnm-alert tecnm-alert-danger">
+        {{ error }} <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="retry++">Reintentar</button>
+      </p>
+      <div v-else class="tecnm-table-responsive" tabindex="0" aria-label="Resultados" :aria-busy="busy">
+        <table class="tecnm-table tecnm-table-striped research-table">
+          <thead><tr>
+            <th v-for="key in columns" :key="key" scope="col">{{ labelFor(key) }}</th>
+            <th v-if="rowLink || $slots.actions" scope="col">Acciones</th>
+          </tr></thead>
+          <tbody>
+            <tr v-if="busy || !result.items.length">
+              <td :colspan="columns.length + (rowLink || $slots.actions ? 1 : 0)" class="tecnm-table-empty">
+                <span role="status">{{ busy ? 'Consultando registros…' : Object.keys(applied).length ? 'No hay resultados con estos filtros.' : 'Sin registros.' }}</span>
+              </td>
+            </tr>
+            <tr v-else v-for="row in result.items" :key="identity(row)">
+              <td v-for="(key, index) in columns" :key="key">
+                <router-link v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ formatValue(row[key] ?? row.id, key) }}</router-link>
+                <TecnmBadge v-else-if="badgeFor(key, row[key])" v-bind="badgeFor(key, row[key])" />
+                <span v-else>{{ formatValue(row[key], key) }}</span>
+              </td>
+              <td v-if="rowLink || $slots.actions">
+                <div class="tecnm-row-actions research-row-actions">
+                  <router-link v-if="rowLink?.(row)" :to="rowLink(row)" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm">Ver detalle</router-link>
+                  <slot name="actions" :row="row" />
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <TecnmPagination v-if="!busy && !error" :current-page="page" :total-pages="result.totalPages || 0"
+        :total-count="result.totalCount || 0" :page-size="pageSize" @page-change="changePage" />
     </div>
-  </form>
-  <p v-if="busy" role="status">Consultando registros…</p>
-  <p v-else-if="error" role="alert" class="tecnm-alert tecnm-alert-danger">
-    {{ error }} <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="retry++">Reintentar</button>
-  </p>
-  <template v-else>
-    <p v-if="!result.items.length">{{ Object.keys(applied).length ? 'No hay resultados con estos filtros.' : 'Sin registros.' }}</p>
-    <div v-else class="research-table-scroll" tabindex="0" aria-label="Resultados">
-      <table class="tecnm-table research-table">
-        <thead><tr>
-          <th v-for="key in columns" :key="key" scope="col">{{ labelFor(key) }}</th>
-          <th v-if="$slots.actions" scope="col">Acciones</th>
-        </tr></thead>
-        <tbody>
-          <tr v-for="row in result.items" :key="identity(row)">
-            <td v-for="(key, index) in columns" :key="key">
-              <router-link v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ formatValue(row[key] ?? row.id, key) }}</router-link>
-              <span v-else>{{ formatValue(row[key], key) }}</span>
-            </td>
-            <td v-if="$slots.actions"><slot name="actions" :row="row" /></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <TecnmPagination :current-page="page" :total-pages="result.totalPages || 0" :total-count="result.totalCount || 0"
-      :page-size="pageSize" @page-change="changePage" />
-  </template>
+  </section>
 </template>

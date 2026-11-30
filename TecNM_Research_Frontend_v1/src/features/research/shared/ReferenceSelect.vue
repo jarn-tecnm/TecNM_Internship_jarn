@@ -60,7 +60,7 @@ function searchOptions() {
 </script>
 
 <template>
-  <select :id="id" :value="modelValue" :required="required" :disabled="Boolean(props.source && !source)"
+  <select class="tecnm-form-control" :id="id" :value="modelValue" :required="required" :disabled="Boolean(props.source && !source)"
     :aria-invalid="invalid || undefined" :aria-describedby="description" @change="emit('update:modelValue', $event.target.value)">
     <option value="">{{ required ? 'Seleccionar' : 'Sin selección' }}</option>
     <template v-if="choices">
@@ -75,9 +75,9 @@ function searchOptions() {
   </select>
   <div v-if="source?.path && !source.path.endsWith('/options') || source?.path?.startsWith('/reference-data/')"
     class="research-option-search">
-    <input v-model="query" type="search" aria-label="Buscar opciones" placeholder="Buscar opciones" @keydown.enter.prevent="searchOptions">
-    <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="searchOptions">Buscar</button>
-    <button v-if="more" type="button" class="tecnm-btn tecnm-btn-secondary" @click="page++">Más opciones</button>
+    <input class="tecnm-form-control" v-model="query" type="search" aria-label="Buscar opciones" placeholder="Buscar opciones" @keydown.enter.prevent="searchOptions">
+    <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="searchOptions">Buscar</button>
+    <button v-if="more" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="page++">Más opciones</button>
   </div>
   <small v-if="props.source && !source">Este selector requiere una lectura autorizada para tu cuenta.</small>
   <small v-else-if="loading" role="status">Cargando opciones…</small>

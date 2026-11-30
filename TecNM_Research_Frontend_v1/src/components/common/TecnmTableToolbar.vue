@@ -34,6 +34,7 @@ watch(
   () => props.modelValue,
   (newVal) => {
     if (newVal !== internalSearch.value) {
+      clearTimeout(debounceTimer)
       internalSearch.value = newVal || ''
     }
   }
@@ -81,6 +82,7 @@ onBeforeUnmount(() => {
         type="search"
         class="tecnm-form-control tecnm-search-standard-input"
         :placeholder="searchPlaceholder"
+        :aria-label="searchPlaceholder"
         autocomplete="off"
         @input="onInput"
         @keydown.enter.prevent="onKeydownEnter"

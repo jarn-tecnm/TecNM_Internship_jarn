@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formValues, referenceSource, requestValues } from '../src/features/research/shared/fields.js'
+import { badgeFor, formatValue, formValues, referenceSource, requestValues } from '../src/features/research/shared/fields.js'
 
 test('project form keeps nested lead references and sends explicit nulls to clear optional values', () => {
   const fields = [
@@ -23,4 +23,15 @@ test('project selectors use the current parent without opening administrative di
   assert.equal(referenceSource('calls', context)?.path, '/calls/open')
   assert.equal(referenceSource('@decision-document', context)?.valueKey, 'documentId')
   assert.equal(referenceSource('roles', { public: true }), null)
+})
+
+test('institutional date format preserves calendar dates and shows CDMX for instants', () => {
+  assert.equal(formatValue('2026-11-01', 'startsOn'), '01/Noviembre/2026')
+  assert.match(formatValue('2026-11-01T02:30:00Z', 'submittedAt'), /^31\/Octubre\/2026 .*\(CDMX\)$/)
+})
+
+test('institutional badges distinguish an inactive record from a hidden record', () => {
+  assert.deepEqual(badgeFor('isActive', false), { status: false })
+  assert.deepEqual(badgeFor('isVisible', false), { type: 'neutral', label: 'Oculto' })
+  assert.deepEqual(badgeFor('processingStatus', 'withdrawn'), { type: 'rejected', label: 'Retirado' })
 })
