@@ -61,11 +61,12 @@ const back = computed(() => {
   const parentId = params.value[parent.idKey || 'id']
   return fill(parentId && parent.record ? itemPath(parent) : parent.path, params.value)
 })
+const userCapabilities = ref(null)
 const context = computed(() => {
   const projectLead = auth.isAdmin || (profile.value?.researcherId != null &&
     String(profile.value.researcherId) === String(project.value?.lead?.researcherId))
   return {
-    auth, admin: auth.isAdmin, public: Boolean(props.config.public), initialLead: props.mode === 'create',
+    userCapabilities: userCapabilities.value, auth, admin: auth.isAdmin, public: Boolean(props.config.public), initialLead: props.mode === 'create',
     projectId: params.value.projectId, project: project.value, profile: profile.value, params: params.value,
     projectLead, projectWritable: projectLead && (auth.isAdmin || auth.hasPermission('projects.edit')),
     decisionDocumentTypeId: decisionDocumentTypeId.value, committeeId: submission.value?.committeeId, submission: submission.value, snapshotProcessingStatus: snapshotProcessingStatus.value,
@@ -97,6 +98,12 @@ const actions = computed(() => (props.config.actions || []).filter(action => {
   if (detail.value && !rowEditable(record.value || {}) && !(props.config.key === 'submissions' && auth.isAdmin && action.body?.processingStatus === 'completed')) return false
   return !action.when || action.when(record.value || {}, context.value)
 }))
+
+if (['users', 'user-roles'].includes(props.config.key)) {
+  void read('/users/capabilities', {}, controller.signal)
+    .then(value => { userCapabilities.value = value })
+    .catch(() => {})
+}
 
 watch(() => route.path, async () => {
   await nextTick()
@@ -200,7 +207,7 @@ function rowApi(row) {
   return fill(recordApi(props.config), { ...params.value, [idKey.value]: row.id })
 }
 function displayName(row) {
-  const title = (row?.call || row)?.title || (row?.call || row)?.name || row?.originalFileName || row?.studentNumber
+  const title = (row?.givenName && [row.givenName, row.familyName].filter(Boolean).join(' ')) || (row?.call || row)?.title || (row?.call || row)?.name || row?.originalFileName || row?.studentNumber
   return title || props.config.title
 }
 const title = computed(() => props.mode === 'create' ? 'Registrar proyecto' : detail.value ? displayName(record.value) : props.config.title)
@@ -216,7 +223,7 @@ function openCreate() {
 }
 function openEdit() {
   if (editor.value) return
-  editor.value = { fields: props.config.fields, row: record.value, method: 'put', path: fullApi.value, title: 'Editar registro' }
+  editor.value = { fields: props.config.fields.filter(([key]) => key !== 'roleIds' || userCapabilities.value?.manageRoles), row: record.value, method: 'put', path: fullApi.value, title: 'Editar registro' }
 }
 function openAction(action) {
   if (editor.value) return
@@ -243,7 +250,7 @@ async function mutate(method, path, body, title, message, leave = false) {
     if (controller.signal.aborted) return
     await write(method, path, body, controller.signal)
     if (controller.signal.aborted) return
-    notice.value = 'Cambio confirmado.'
+    notice.value = path.endsWith('/reset-password') ? 'Contraseña de pruebas restablecida. Se cerraron las sesiones de pruebas de esa cuenta.' : 'Cambio confirmado.'
     if (leave) await router.replace(back.value)
     else revision.value++
   } catch (cause) {
@@ -370,7 +377,7 @@ const permittedDocumentTypes = computed(() => {
       </p>
       <section v-if="record && !detailsError" class="tecnm-card">
         <div class="tecnm-card-body">
-          <ResearchFacts :record="record" :columns="detailFields" />
+          <ResearchFacts :record="record" :columns="detailFields" :path="fullApi" :context="context" />
           <div v-if="config.publicOutput" class="research-actions">
             <router-link v-if="record.projectId" :to="'/consulta/proyectos/' + record.projectId">Consultar proyecto publicado</router-link>
             <a v-if="safeExternal(record.externalUrl)" :href="safeExternal(record.externalUrl)" target="_blank" rel="noopener noreferrer">Abrir publicación externa</a>
@@ -391,7 +398,7 @@ const permittedDocumentTypes = computed(() => {
       <p v-if="config.create && editable && !canCreate && config.fields?.some(field => !sourceAvailable(field))">
         Esta cuenta necesita acceso a las opciones requeridas para registrar el recurso.
       </p>
-      <ResearchFacts v-if="selected" :record="selected" />
+      <ResearchFacts v-if="selected" :record="selected" :path="fullApi" :context="context" />
     </template>
 
     <ResearchForm v-if="editor" :key="editor.title" v-bind="editor" :context="editorContext"
@@ -418,16 +425,16 @@ const permittedDocumentTypes = computed(() => {
       <template v-for="block in config.blocks" :key="block.title">
         <section v-if="block.callRequirements" class="research-block">
           <h2>{{ block.title }}</h2>
-          <ResearchFacts v-if="related" :record="related" :columns="['requirements', 'documentRequirements']" />
+          <ResearchFacts v-if="related" :record="related" :path="fullApi" :context="context" :columns="['requirements', 'documentRequirements']" />
           <p v-else>Los requisitos ya no están disponibles para esta cuenta.</p>
         </section>
         <DocumentSection v-else-if="block.documents || block.frozenDocuments" :path="fill(block.api, params)" :title="block.title"
           :context="context" :writable="detail ? rowEditable(record) : editable" :frozen="block.frozenDocuments"
           :permitted-types="permittedDocumentTypes" />
         <section v-else-if="block.columns" class="research-block">
-          <h2>{{ block.title }}</h2><ResearchTable :path="fill(block.api, params)" :columns="block.columns" :revision="revision" />
+          <h2>{{ block.title }}</h2><ResearchTable :path="fill(block.api, params)" :columns="block.columns" :context="context" :revision="revision" />
         </section>
-        <ResearchRead v-else :path="fill(block.api, params)" :title="block.title" :revision="revision" />
+        <ResearchRead v-else :path="fill(block.api, params)" :title="block.title" :revision="revision" :context="context" />
       </template>
     </template>
   </section>

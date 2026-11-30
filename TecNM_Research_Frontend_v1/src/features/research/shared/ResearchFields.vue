@@ -1,5 +1,6 @@
 <script setup>
 import { useId } from 'vue'
+import RoleSelect from './RoleSelect.vue'
 import ReferenceSelect from './ReferenceSelect.vue'
 import { documentTypes } from './researchApi'
 
@@ -22,7 +23,8 @@ const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
       </fieldset>
       <div v-else class="tecnm-form-group research-field" :class="{ 'research-field-full': type === 'textarea' }">
         <label class="tecnm-field-label" :for="inputId(key)">{{ label }}<span v-if="options.required" aria-hidden="true"> *</span></label>
-        <ReferenceSelect v-if="type === 'select'" v-model="values[key]" :id="inputId(key)" :choices="options.choices"
+        <RoleSelect v-if="type === 'roles'" :id="inputId(key)" v-model="values[key]" />
+        <ReferenceSelect v-else-if="type === 'select'" v-model="values[key]" :id="inputId(key)" :choices="options.choices"
           :source="options.source" :context="context" :required="options.required" :invalid="Boolean(feedback(key))"
           :description="feedback(key) ? inputId(key) + '-feedback' : undefined" />
         <textarea class="tecnm-form-control" v-else-if="type === 'textarea'" v-model="values[key]" :id="inputId(key)" rows="3" :required="options.required"

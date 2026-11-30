@@ -17,7 +17,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isAdmin = computed(() => hasRole('administrator'))
   const userDisplayName = computed(() => [user.value?.givenName, user.value?.familyName].filter(Boolean).join(' ') || 'Usuario')
   const userAvatarInitials = computed(() => userDisplayName.value.split(' ').slice(0, 2).map(x => x[0]).join(''))
-  const roleLabel = computed(() => roles.value.join(', ') || 'Pendiente de permisos')
+  const roleLabel = computed(() => user.value?.roleNames?.join(', ') || (roles.value.length ? 'Roles asignados' : 'Pendiente de permisos'))
 
   function clear() {
     generation++; currentRequest = null; user.value = null; session.value = null; error.value = ''

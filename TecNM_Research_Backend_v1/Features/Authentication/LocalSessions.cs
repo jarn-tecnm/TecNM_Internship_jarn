@@ -12,7 +12,7 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<ResearchAccessOptions> settings,
-    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events)
+    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events, IHttpContextAccessor http)
 {
     public static Guid? SessionId(ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue("session_id"), out var id) ? id : null;
     public async Task<UserSession?> ValidateAsync(ClaimsPrincipal user, CancellationToken ct)
@@ -24,8 +24,12 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
         if (session is null || session.RevokedAt != null) return null;
         var testSession = session.SourceAttemptId is null;
         if (testSession ? !development.Enabled : !central.Value.Enabled) return null;
-        var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null
-            && (!testSession || u.IdentityProvider == DevelopmentLoginSettings.IdentityProvider), ct);
+        var temporaryAllowed = http.HttpContext is { } context && development.AllowsUserAccounts(context, central.Value);
+        var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null &&
+            (!testSession || (u.IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
+                u.ExternalSubject == DevelopmentLoginSettings.BootstrapSubject) ||
+                (temporaryAllowed && !u.UsersRoles.Any(r => r.IsActive && r.DeletedAt == null &&
+                    r.Role.IsActive && r.Role.DeletedAt == null && r.Role.Code == "administrator"))), ct);
         if (!active || session.AbsoluteExpiresAt <= now || session.IdleExpiresAt <= now)
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -129,8 +133,10 @@ public sealed class LocalSessionsController(AppDbContext db, ResearchAccessProfi
         if (session is null || actor.Id is not long uid) return Unauthorized();
         var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == uid, ct);
         var access = await profile.GetAsync(ct);
+        var roleNames = await db.CRoles.Where(r => access.Roles.Contains(r.Code))
+            .OrderBy(r => r.Name).Select(r => r.Name).ToArrayAsync(ct);
         return Ok(new { user = new { user.Id, user.GivenName, user.FamilyName, user.Email,
-            roles = access.Roles, permissions = access.Permissions },
+            roles = access.Roles, roleNames, permissions = access.Permissions },
             session = new { expiresAt = session.AbsoluteExpiresAt, idleExpiresAt = session.IdleExpiresAt },
             accessStatus = access.Roles.Length > 0 ? "ready" : "pending_permissions" });
     }

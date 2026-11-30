@@ -45,7 +45,8 @@ public sealed class ProjectsController(AppDbContext db, ICurrentActor actor, Res
         await RequireProject(id, false, ct);
         var p = await Find(Db.Projects.AsNoTracking(), id, ct);
         var lead = await Leads(id).Where(l => l.IsCurrent && l.IsActive && l.DeletedAt == null)
-            .Select(l => new { l.ProjectResearcherId, l.ProjectResearcher.ResearcherId, l.StartsAt }).SingleOrDefaultAsync(ct);
+            .Select(l => new { l.ProjectResearcherId, l.ProjectResearcher.ResearcherId, l.StartsAt,
+                    ProjectResearcherName = l.ProjectResearcher.Researcher.User.GivenName + " " + l.ProjectResearcher.Researcher.User.FamilyName }).SingleOrDefaultAsync(ct);
         var status = await Db.ProjectsStatusHistory.Where(h => h.ProjectId == id && h.DeletedAt == null && h.IsActive)
             .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)
             .Select(h => new { h.StatusId, h.Status.Name, h.ChangedAt }).FirstOrDefaultAsync(ct);
@@ -67,7 +68,8 @@ public sealed class ProjectsController(AppDbContext db, ICurrentActor actor, Res
                 .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id)
                 .Select(h => new { h.StatusId, h.Status.Name, h.ChangedAt }).FirstOrDefault(),
             lead = Db.ProjectsLeads.Where(l => l.ProjectResearcher.ProjectId == p.Id && l.IsCurrent && l.IsActive && l.DeletedAt == null)
-                .Select(l => new { l.ProjectResearcherId, l.ProjectResearcher.ResearcherId, l.StartsAt }).FirstOrDefault(),
+                .Select(l => new { l.ProjectResearcherId, l.ProjectResearcher.ResearcherId, l.StartsAt,
+                    ProjectResearcherName = l.ProjectResearcher.Researcher.User.GivenName + " " + l.ProjectResearcher.Researcher.User.FamilyName }).FirstOrDefault(),
             researchers = p.ProjectsResearchers.Count(r => r.DeletedAt == null),
             students = p.ProjectsStudents.Count(r => r.DeletedAt == null),
             objectives = Db.Objectives.Count(o => o.ProjectId == p.Id && o.DeletedAt == null),
@@ -196,7 +198,8 @@ public sealed class ProjectsController(AppDbContext db, ICurrentActor actor, Res
         if (query.IncludeDeleted) await RequireAdministrator(ct);
         var rows = Leads(projectId).AsNoTracking().Where(l => query.IncludeDeleted || l.DeletedAt == null);
         return Ok(await Paging.ToPageAsync(rows.OrderByDescending(l => l.StartsAt).ThenByDescending(l => l.Id),
-            query, l => new LeadResponse(l.Id, l.ProjectResearcherId, l.StartsAt, l.EndsAt, l.IsCurrent, l.ChangeReason), ct));
+            query, l => new LeadResponse(l.Id, l.ProjectResearcherId, l.StartsAt, l.EndsAt, l.IsCurrent, l.ChangeReason) {
+                ProjectResearcherName = l.ProjectResearcher.Researcher.User.GivenName + " " + l.ProjectResearcher.Researcher.User.FamilyName }, ct));
     }
 
     [HttpGet("{projectId:long:min(1)}/lead-history/{id:long:min(1)}")]
@@ -204,7 +207,8 @@ public sealed class ProjectsController(AppDbContext db, ICurrentActor actor, Res
     {
         await RequireProject(projectId, false, ct);
         return await Detail(Leads(projectId), id,
-            l => new LeadResponse(l.Id, l.ProjectResearcherId, l.StartsAt, l.EndsAt, l.IsCurrent, l.ChangeReason), ct);
+            l => new LeadResponse(l.Id, l.ProjectResearcherId, l.StartsAt, l.EndsAt, l.IsCurrent, l.ChangeReason) {
+                ProjectResearcherName = l.ProjectResearcher.Researcher.User.GivenName + " " + l.ProjectResearcher.Researcher.User.FamilyName }, ct);
     }
 
     [HttpPost("{projectId:long:min(1)}/lead-changes")]
@@ -259,7 +263,10 @@ public sealed class ProjectsController(AppDbContext db, ICurrentActor actor, Res
     }
 }
 
-public sealed record LeadResponse(long Id, long ProjectResearcherId, DateTime StartsAt, DateTime? EndsAt, bool IsCurrent, string ChangeReason);
+public sealed record LeadResponse(long Id, long ProjectResearcherId, DateTime StartsAt, DateTime? EndsAt, bool IsCurrent, string ChangeReason)
+{
+    public string? ProjectResearcherName { get; init; }
+}
 
 public class ProjectsQuery : PageQuery
 {

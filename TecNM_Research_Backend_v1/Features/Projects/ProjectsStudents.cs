@@ -14,7 +14,8 @@ public sealed class ProjectsStudentsController(AppDbContext db, ICurrentActor ac
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsStudents, ProjectsStudentsResponse>> ToResponse = row =>
-        new(row.Id, row.ProjectId, row.StudentId, row.Activities, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ProjectId, row.StudentId, row.Activities, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { StudentNumber = row.Student == null ? null : row.Student.StudentNumber };
 
     [HttpGet]
     public async Task<IActionResult> List(long projectId, [FromQuery] ProjectsStudentsQuery query, CancellationToken ct)
@@ -22,7 +23,7 @@ public sealed class ProjectsStudentsController(AppDbContext db, ICurrentActor ac
         await RequireProject(projectId, false, ct);
         var rows = Records<ProjectsStudents>(query).Where(row => row.ProjectId == projectId);
         if (query.StudentId is long studentId) rows = rows.Where(row => row.StudentId == studentId);
-        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.StudentId, row.Activities, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.StudentId, row.Activities, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, StudentNumber = row.Student == null ? null : row.Student.StudentNumber }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -69,7 +70,10 @@ public sealed class ProjectsStudentsController(AppDbContext db, ICurrentActor ac
     }
 }
 
-public sealed record ProjectsStudentsResponse(long Id, long ProjectId, long StudentId, string? Activities, DateOnly StartsOn, DateOnly? EndsOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ProjectsStudentsResponse(long Id, long ProjectId, long StudentId, string? Activities, DateOnly StartsOn, DateOnly? EndsOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? StudentNumber { get; init; }
+}
 
 public sealed class ProjectsStudentsRequest : ResearchRecordRequest
 {

@@ -9,18 +9,34 @@ const researcherSection = (key, title, fields, columns, extra = {}) => ({
   parent: 'researchers', ...person, columns, fields, record: true, ...extra,
 })
 
+const userFields = [
+  ['givenName', 'Nombre', 'text', { required: true, maxLength: 150 }],
+  ['familyName', 'Apellidos', 'text', { required: true, maxLength: 200 }],
+  ['email', 'Correo', 'email', { required: true, maxLength: 320 }],
+  ['isActive', 'Activo', 'checkbox', { defaultValue: true }],
+  ['roleIds', 'Roles', 'roles'],
+]
+
 export const resources = [
   { key: 'users', title: 'Usuarios', path: '/gestion/usuarios', api: '/users', idKey: 'userId', ...admin,
-    columns: ['givenName', 'familyName', 'isActive'], filters: [[...search, { private: true }]], record: true,
+    columns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
+    detailColumns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
+    filters: [[...search, { private: true }]], record: true, create: true, edit: true, active: true, fields: userFields,
+    createLabel: 'Agregar usuario', mayCreate: context => Boolean(context.userCapabilities?.temporaryAccounts),
+    rowWritable: (row, context) => row.id != null && row.id !== context.auth.user?.id &&
+      !row.roles?.some(role => role.code === 'administrator'),
+    actions: [{ label: 'Restablecer contraseña', method: 'post', api: '/users/:userId/reset-password',
+      when: (_, context) => Boolean(context.userCapabilities?.temporaryAccounts),
+      confirmation: 'Se restablecerá el acceso con la contraseña temporal de pruebas y se cerrarán las sesiones de pruebas de esta cuenta.' }],
     links: [{ label: 'Roles asignados', to: '/gestion/usuarios/:userId/roles' }] },
   adminSub('user-roles', 'Roles asignados', '/gestion/usuarios/:userId/roles', '/users/:userId/roles', {
-    parent: 'users', idKey: 'assignmentId', columns: ['code', 'name', 'isActive'],
-    fields: fields.AssignRole, create: policy.roles, remove: policy.roles,
-    rowWritable: (row, context) => row.code !== 'administrator' && String(context.auth.user?.id) !== context.params.userId,
-    mayCreate: context => String(context.auth.user?.id) !== context.params.userId,
+    parent: 'users', idKey: 'assignmentId', columns: ['name', 'isActive'],
+    fields: fields.AssignRole, create: true, remove: true,
+    rowWritable: (row, context) => Boolean(context.userCapabilities?.manageRoles || policy.roles) && row.code !== 'administrator' && String(context.auth.user?.id) !== context.params.userId,
+    mayCreate: context => Boolean(context.userCapabilities?.manageRoles || policy.roles) && String(context.auth.user?.id) !== context.params.userId,
   }),
   { key: 'researchers', title: 'Investigadores', path: '/investigadores', api: '/researchers', idKey: 'researcherId',
-    listScope: access.administration, ...person, columns: ['id', 'orcid', 'isActive'], filters: [search, ...adminFilter],
+    listScope: access.administration, ...person, columns: ['userName', 'orcid', 'isActive'], filters: [search, ...adminFilter],
     fields: fields.Researchers, record: true, create: true, edit: true, remove: true, restore: true,
     links: [{ label: 'Adscripciones', to: '/investigadores/:researcherId/organizations' },
       { label: 'Formación', to: '/investigadores/:researcherId/degrees' },

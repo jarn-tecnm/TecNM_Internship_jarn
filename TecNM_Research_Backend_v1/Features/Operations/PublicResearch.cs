@@ -84,6 +84,24 @@ public sealed class PublicResearchController(AppDbContext db, IConfiguration con
         return Ok(await Paging.ToPageAsync(rows.OrderBy(o => o.DisplayOrder).ThenBy(o => o.Id), query, OutputProjection, ct));
     }
 
+    [HttpGet("reference-data/researchers/options")]
+    public async Task<IActionResult> Researchers([FromQuery] PageQuery query, CancellationToken ct)
+    {
+        GuardPublicQuery(query);
+        var published = PublishedOutputs();
+        var rows = db.Researchers.AsNoTracking().Where(r => r.IsActive && r.IsVisible && r.DeletedAt == null &&
+            r.User.IsActive && r.User.IsVisible && r.User.DeletedAt == null &&
+            r.ResearchOutputsResearchers.Any(a => a.IsActive && a.IsVisible && a.DeletedAt == null &&
+                published.Any(o => o.Id == a.ResearchOutputId)));
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = $"%{query.Search.Trim()}%";
+            rows = rows.Where(r => EF.Functions.ILike(r.User.GivenName + " " + r.User.FamilyName, pattern));
+        }
+        return Ok(await rows.OrderBy(r => r.User.GivenName).ThenBy(r => r.User.FamilyName).ThenBy(r => r.Id)
+            .ToPageAsync(query, r => new { r.Id, Label = r.User.GivenName + " " + r.User.FamilyName }, ct));
+    }
+
     [HttpGet("outputs/{id:long:min(1)}")]
     public async Task<IActionResult> Output(long id, CancellationToken ct) =>
         Ok(await PublishedOutputs().Where(o => o.Id == id).Select(OutputProjection).SingleOrDefaultAsync(ct)

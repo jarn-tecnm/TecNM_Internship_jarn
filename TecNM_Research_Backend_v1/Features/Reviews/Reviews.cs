@@ -14,7 +14,11 @@ public sealed class ReviewsController(AppDbContext db, ICurrentActor actor, Rese
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsReviews, ReviewResponse>> Projection = r =>
-        new(r.Id, r.SubmissionId, r.CommitteeId, r.CommitteeMemberId, r.StatusId, r.OutcomeId, r.Assessment, r.ReviewedAt);
+        new(r.Id, r.SubmissionId, r.CommitteeId, r.CommitteeMemberId, r.StatusId, r.OutcomeId, r.Assessment, r.ReviewedAt)
+        {
+            CommitteeMemberName = r.CommitteesMembers == null || r.CommitteesMembers.User == null ? null :
+                r.CommitteesMembers.User.GivenName + " " + r.CommitteesMembers.User.FamilyName
+        };
 
     [HttpGet("submissions/{submissionId:long:min(1)}/reviews")]
     public async Task<IActionResult> List(long submissionId, [FromQuery] PageQuery query, CancellationToken ct)
@@ -157,7 +161,10 @@ internal static class FrozenProject
 }
 
 public sealed record ReviewResponse(long Id, long SubmissionId, long CommitteeId, long CommitteeMemberId,
-    long StatusId, long? OutcomeId, string? Assessment, DateTime? ReviewedAt);
+    long StatusId, long? OutcomeId, string? Assessment, DateTime? ReviewedAt)
+{
+    public string? CommitteeMemberName { get; init; }
+}
 public sealed class ReviewInboxQuery : PageQuery
 {
     public long? CallId { get; init; }

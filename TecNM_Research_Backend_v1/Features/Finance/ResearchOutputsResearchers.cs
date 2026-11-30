@@ -14,7 +14,8 @@ public sealed class ResearchOutputsResearchersController(AppDbContext db, ICurre
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ResearchOutputsResearchers, ResearchOutputsResearchersResponse>> ToResponse = row =>
-        new(row.Id, row.ResearchOutputId, row.ResearcherId, row.AuthorOrder, row.IsCorrespondingAuthor, row.Contribution, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ResearchOutputId, row.ResearcherId, row.AuthorOrder, row.IsCorrespondingAuthor, row.Contribution, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.GivenName + " " + row.Researcher.User.FamilyName };
 
     [HttpGet]
     public async Task<IActionResult> List(long outputId, [FromQuery] ResearchOutputsResearchersQuery query, CancellationToken ct)
@@ -24,7 +25,7 @@ public sealed class ResearchOutputsResearchersController(AppDbContext db, ICurre
         await RequireProject(projectId, false, ct);
         var rows = Records<ResearchOutputsResearchers>(query).Where(row => row.ResearchOutputId == outputId);
         if (query.ResearcherId is long researcherId) rows = rows.Where(row => row.ResearcherId == researcherId);
-        return await Page(rows, query, row => new { row.Id, row.ResearchOutputId, row.ResearcherId, row.AuthorOrder, row.IsCorrespondingAuthor, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.ResearchOutputId, row.ResearcherId, row.AuthorOrder, row.IsCorrespondingAuthor, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.GivenName + " " + row.Researcher.User.FamilyName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -107,7 +108,10 @@ public sealed class ResearchOutputsResearchersController(AppDbContext db, ICurre
     }
 }
 
-public sealed record ResearchOutputsResearchersResponse(long Id, long ResearchOutputId, long ResearcherId, int AuthorOrder, bool IsCorrespondingAuthor, string? Contribution, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ResearchOutputsResearchersResponse(long Id, long ResearchOutputId, long ResearcherId, int AuthorOrder, bool IsCorrespondingAuthor, string? Contribution, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? ResearcherName { get; init; }
+}
 
 public sealed class ResearchOutputsResearchersRequest : ResearchRecordRequest
 {

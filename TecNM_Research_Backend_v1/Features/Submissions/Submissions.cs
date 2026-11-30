@@ -17,7 +17,11 @@ public sealed class SubmissionsController(AppDbContext db, ICurrentActor actor, 
     ILocalFileStorage storage) : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsSubmissions, SubmissionResponse>> Projection = s =>
-        new(s.Id, s.ProjectId, s.CommitteeId, s.ApplicationId, s.VersionNumber, s.SubmittedBy, s.SubmittedAt, s.ProcessingStatus);
+        new(s.Id, s.ProjectId, s.CommitteeId, s.ApplicationId, s.VersionNumber, s.SubmittedBy, s.SubmittedAt, s.ProcessingStatus)
+        {
+            CommitteeName = s.Committee == null ? null : s.Committee.Name,
+            ApplicationNumber = s.ProjectsApplications == null ? null : s.ProjectsApplications.ApplicationNumber
+        };
 
     private static readonly HashSet<string> SnapshotFields = new(StringComparer.Ordinal)
     {
@@ -180,7 +184,11 @@ public sealed class SubmissionsController(AppDbContext db, ICurrentActor actor, 
 }
 
 public sealed record SubmissionResponse(long Id, long ProjectId, long CommitteeId, long? ApplicationId, int VersionNumber,
-    long SubmittedBy, DateTime SubmittedAt, string ProcessingStatus);
+    long SubmittedBy, DateTime SubmittedAt, string ProcessingStatus)
+{
+    public string? CommitteeName { get; init; }
+    public string? ApplicationNumber { get; init; }
+}
 
 public sealed record ManifestDocument(long Id, long SubmissionId, long ProjectDocumentId, long DocumentTypeId, string Title,
     int VersionNumber, string OriginalFileName, string MediaType, long SizeBytes, string Sha256);

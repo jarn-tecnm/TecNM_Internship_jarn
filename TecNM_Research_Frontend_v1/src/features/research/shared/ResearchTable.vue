@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import TecnmBadge from '@/components/common/TecnmBadge.vue'
 import TecnmTableToolbar from '@/components/common/TecnmTableToolbar.vue'
 import TecnmPagination from '@/components/common/TecnmPagination.vue'
+import { useReferenceLabels } from './useReferenceLabels'
 import ResearchFields from './ResearchFields.vue'
-import { badgeFor, filterValues, formatValue, formValues, labelFor } from './fields'
+import { badgeFor, filterValues, formValues, labelFor, referenceText } from './fields'
 import { emptyPage, errorMessage, isCanceled, pageSize, read } from './researchApi'
 
 const props = defineProps({
@@ -23,6 +24,10 @@ const filter = ref(formValues(props.filters, props.syncQuery ? queryDefaults() :
 const applied = ref(filterValues(props.filters, filter.value))
 const page = ref(props.syncQuery ? initialPage() : 1)
 const result = ref(emptyPage())
+const labels = useReferenceLabels(() => result.value.items, () => props.columns, () => props.path, () => props.context)
+const cellText = (row, key) => key === 'roles'
+  ? (row.roles?.map(role => role.name).join(', ') || 'Sin rol')
+  : referenceText(row, key, props.path, labels.value)
 const busy = ref(false)
 const error = ref('')
 const retry = ref(0)
@@ -116,9 +121,9 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
             </tr>
             <tr v-else v-for="row in result.items" :key="identity(row)">
               <td v-for="(key, index) in columns" :key="key">
-                <router-link v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ formatValue(row[key] ?? row.id, key) }}</router-link>
+                <router-link v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ cellText(row, key) }}</router-link>
                 <TecnmBadge v-else-if="badgeFor(key, row[key])" v-bind="badgeFor(key, row[key])" />
-                <span v-else>{{ formatValue(row[key], key) }}</span>
+                <span v-else>{{ cellText(row, key) }}</span>
               </td>
               <td v-if="rowLink || $slots.actions">
                 <div class="tecnm-row-actions research-row-actions">

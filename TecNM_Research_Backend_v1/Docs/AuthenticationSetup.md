@@ -100,3 +100,8 @@ Desde raíz: `dotnet build TecNM.Research.slnx -m:1 --disable-build-servers`, `b
 El script usa Docker/PostgreSQL 17 descartable, carga el instalador dentro de ese contenedor y elimina solo su contenedor al finalizar. No usa la conexión de producción. Alternativamente, inicializar una base aislada y proporcionar RESEARCH_TEST_DATABASE; las pruebas rechazan nombres que no terminen en _isolated.
 
 La prueba con el portal institucional real exige credenciales, registro del módulo y usuario de pruebas. No se declara completada por compilar o usar proveedor simulado. Revisar Verification.md para evidencia y pendientes.
+
+
+### Probar con el correo de un usuario existente
+
+Además de las variables del administrador de arranque, configura `ResearchTestLogin__EnableUserAccounts=true` en la terminal del backend y reinicia el proceso en Development con LoginControl apagado. Usa `https://localhost` para entrar desde el mismo equipo. El formulario de pruebas admite el correo de una cuenta activa con un rol no administrador y la contraseña `Temporal-2026`. Para otro usuario, cierra primero la sesión actual o abre una ventana privada. En Gestión → Usuarios el administrador puede crear cuentas, editar perfiles y roles delegables, restablecer el acceso de pruebas y activar o desactivar. Esta función usa las tablas vigentes de usuarios, roles y sesiones.

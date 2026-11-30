@@ -11,22 +11,26 @@ const types = { 'call-types': '/call-types/options', 'document-types': '/documen
 
 export function referenceSource(source, context) {
   const { admin, projectId, committeeId, permittedTypes, initialLead, profile } = context
-  if (context.public) return null
+  if (context.public) return ['organizations', 'research-lines', 'call-types', 'output-types', 'researchers'].includes(source)
+    ? { path: '/public/reference-data/' + source + '/options' } : null
   if (source === 'researchers' && !admin && initialLead) return profile?.researcherId
     ? { items: [{ id: profile.researcherId, label: 'Mi perfil de investigador' }] }
     : { items: [] }
+  if (source === 'committees' && !admin && (context.auth?.hasPermission('projects.submit') || context.auth?.hasPermission('academic.authorize')))
+    return { path: '/reference-data/committees/options' }
   if (adminSources.has(source)) return admin ? { path: '/' + source } : null
   if (source === '@decision-document' && projectId) return {
     path: '/projects/' + projectId + '/documents', valueKey: 'documentId',
     params: context.decisionDocumentTypeId ? { documentTypeId: context.decisionDocumentTypeId } : undefined,
   }
-  if (source === 'document-types' && !admin) return permittedTypes ? { items: permittedTypes } : null
+  if (source === 'document-types' && !admin) return permittedTypes ? { items: permittedTypes } : { path: '/reference-data/document-types/options' }
   if (source === 'calls') return { path: admin ? '/calls/options' : '/calls/open' }
   if (types[source]) return { path: types[source] }
   if (catalogs.has(source)) return {
     path: '/reference-data/' + source + '/options',
     excludedCode: source === 'roles' ? 'administrator' : source === 'review-statuses' && context.editing ? 'completed' : undefined,
   }
+  if (source === '@project-list') return { path: '/projects' }
   if (source === '@members' && projectId) return { path: '/projects/' + projectId + '/researchers' }
   if (source === '@applications' && projectId) return { path: '/projects/' + projectId + '/applications' }
   if (source === '@funding' && projectId) return { path: '/projects/' + projectId + '/funding' }
@@ -43,6 +47,7 @@ function localTime(value) {
 export function formValues(fields, row = {}, groups = {}) {
   return Object.fromEntries(fields.map(([key, , type, opts = {}]) => {
     const value = row[key]
+    if (type === 'roles') return [key, row.roles?.map(role => role.id) || []]
     if (type === 'group') return [key, formValues(groups[key], value || {})]
     if (type === 'datetime-local') return [key, value ? localTime(value) : '']
     return [key, value ?? opts.defaultValue ?? (type === 'checkbox' ? false : '')]
@@ -58,6 +63,7 @@ export function requestValues(fields, values, groups = {}) {
       // Los campos opcionales del PUT deben poder limpiarse.
       if (opts.nullable) body[key] = null
     } else if (type === 'datetime-local') body[key] = new Date(value).toISOString()
+    else if (type === 'roles') body[key] = value.map(Number)
     else if (opts.numeric) body[key] = Number(value)
     else body[key] = typeof value === 'string' ? value.trim() : value
   }
@@ -91,7 +97,7 @@ const wordLabels = {
   sizeBytes: 'Tamaño en bytes', occurredAt: 'Fecha del evento', statusName: 'Estado', notes: 'Notas', academicProgramName: 'Programa académico', callTypeName: 'Tipo de convocatoria', applicationNumber: 'Número de postulación',
   changedByName: 'Registrado por', uploadedByName: 'Cargado por', projectResearcherId: 'Integrante responsable',
   researcherId: 'Investigador', studentId: 'Estudiante', academicGroupId: 'Cuerpo académico', researchLineId: 'Línea de investigación',
-  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
+  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', userName: 'Nombre', actorUserName: 'Actor', roles: 'Roles', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
   organizationId: 'Organización', fundingSourceId: 'Fuente', currentDecisionStatusId: 'Estado de la resolución', committeeMemberId: 'Integrante del comité', producedOn: 'Fecha de producción',
   researcherName: 'Investigador', studentName: 'Estudiante', studentNumber: 'Matrícula', completionPercentage: 'Avance',
   assessment: 'Valoración', rationale: 'Fundamento', outcomeId: 'Resultado', abstract: 'Resumen',
@@ -168,8 +174,47 @@ export function formatValue(value, key) {
 export function optionLabel(row) {
   const name = [row.givenName, row.familyName].filter(Boolean).join(' ')
   const title = row.label || row.displayName || row.userDisplayName || row.researcherName || row.userName ||
-    row.name || name || (row.userId && 'Usuario ' + row.userId) || row.title || row.description || row.applicationNumber || row.referenceNumber ||
+    row.name || name || row.title || row.description || row.applicationNumber || row.referenceNumber ||
     row.studentNumber || row.orcid || row.originalFileName || row.subject
-  const code = row.code || row.referenceCode
-  return [code === title ? '' : code, title].filter(Boolean).join(' · ') || 'Registro ' + row.id
+  const code = row.folio || row.referenceCode || row.studentNumber || row.applicationNumber || row.referenceNumber || row.code
+  return [code === title ? '' : code, title].filter(Boolean).join(' · ') || 'Referencia sin nombre'
+}
+
+const referenceCatalogs = {
+  organizationId: 'organizations', academicProgramId: 'academic-programs', academicFieldId: 'academic-fields',
+  researchLineId: 'research-lines', degreeLevelId: 'degree-levels', levelId: 'academic-group-levels',
+  currencyId: 'currencies', researcherRoleId: 'researcher-roles', budgetCategoryId: 'budget-categories',
+  fundingSourceId: 'funding-sources', outputTypeId: 'output-types', committeeRoleId: 'committee-roles',
+  outcomeId: 'review-outcomes', reviewOutcomeId: 'review-outcomes', roleId: 'roles', callTypeId: 'call-types',
+  documentTypeId: 'document-types', templateId: 'document-templates', documentTemplateId: 'document-templates',
+  currentDecisionStatusId: 'academic-authorization-statuses',
+}
+
+export const technicalId = key => /Id$|^id$|^(created|updated|deleted|changed|reviewed|submitted|authorized|uploaded|recorded)By$/.test(camelKey(key))
+
+export function catalogFor(key, path = '') {
+  const field = camelKey(key)
+  if (field === 'reviewStatusId') return 'review-statuses'
+  if (field !== 'statusId') return Object.hasOwn(referenceCatalogs, field) ? referenceCatalogs[field] : null
+  if (path.includes('academic-decisions')) return 'academic-authorization-statuses'
+  if (path.includes('/reviews/')) return 'review-statuses'
+  if (path.startsWith('/activities/')) return 'activity-statuses'
+  if (path.startsWith('/milestones/')) return 'milestone-statuses'
+  if (path.startsWith('/objectives/')) return 'objective-statuses'
+  if (path.startsWith('/projects/')) return 'project-statuses'
+  return null
+}
+
+export function inlineReference(row, key) {
+  const field = camelKey(key)
+  const stem = field.replace(/Id$/, '')
+  const name = row[stem + 'Name'] || row[stem + 'Label']
+  if (name && (Object.hasOwn(referenceCatalogs, field) || field === 'statusId')) return name
+  return row[stem + 'Folio'] || row[stem + 'Number'] || row[stem + 'Code'] || name || (field === 'statusId' ? row.name : undefined)
+}
+
+export function referenceText(row, key, path, labels = {}) {
+  if (!technicalId(key)) return formatValue(row[key], key)
+  if (row[key] == null) return '—'
+  return inlineReference(row, key) || labels[catalogFor(key, path) + ':' + row[key]] || 'Referencia no disponible'
 }

@@ -14,7 +14,8 @@ public sealed class ProjectsFundingController(AppDbContext db, ICurrentActor act
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsFunding, ProjectsFundingResponse>> ToResponse = row =>
-        new(row.Id, row.ProjectId, row.FundingSourceId, row.ApplicationId, row.ReferenceNumber, row.RequestedAmount, row.ApprovedAmount, row.ReceivedAmount, row.AwardedOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ProjectId, row.FundingSourceId, row.ApplicationId, row.ReferenceNumber, row.RequestedAmount, row.ApprovedAmount, row.ReceivedAmount, row.AwardedOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { ApplicationNumber = row.ProjectsApplications == null ? null : row.ProjectsApplications.ApplicationNumber };
 
     [HttpGet]
     public async Task<IActionResult> List(long projectId, [FromQuery] ProjectsFundingQuery query, CancellationToken ct)
@@ -28,7 +29,7 @@ public sealed class ProjectsFundingController(AppDbContext db, ICurrentActor act
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.ReferenceNumber ?? "", pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.FundingSourceId, row.ApplicationId, row.ReferenceNumber, row.RequestedAmount, row.ApprovedAmount, row.ReceivedAmount, row.AwardedOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.FundingSourceId, row.ApplicationId, row.ReferenceNumber, row.RequestedAmount, row.ApprovedAmount, row.ReceivedAmount, row.AwardedOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, ApplicationNumber = row.ProjectsApplications == null ? null : row.ProjectsApplications.ApplicationNumber }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -109,7 +110,10 @@ public sealed class ProjectsFundingController(AppDbContext db, ICurrentActor act
     }
 }
 
-public sealed record ProjectsFundingResponse(long Id, long ProjectId, long FundingSourceId, long? ApplicationId, string? ReferenceNumber, decimal RequestedAmount, decimal ApprovedAmount, decimal ReceivedAmount, DateOnly? AwardedOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ProjectsFundingResponse(long Id, long ProjectId, long FundingSourceId, long? ApplicationId, string? ReferenceNumber, decimal RequestedAmount, decimal ApprovedAmount, decimal ReceivedAmount, DateOnly? AwardedOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? ApplicationNumber { get; init; }
+}
 
 public sealed class ProjectsFundingRequest : ResearchRecordRequest
 {

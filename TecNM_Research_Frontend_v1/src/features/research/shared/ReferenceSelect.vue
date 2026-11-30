@@ -49,9 +49,22 @@ watch([source, term, page], async ([config, search, number], previous, onCleanup
 
 const pinned = computed(() => props.modelValue !== '' && props.modelValue != null &&
   !options.value.some(row => String(row.id) === String(props.modelValue)))
+const historicalLabel = ref('')
+watch([() => props.modelValue, () => props.source, pinned], async ([id, catalog, missing], _, onCleanup) => {
+  historicalLabel.value = ''
+  if (!missing || !catalog || !source.value?.path?.startsWith('/reference-data/')) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const rows = await read('/reference-data/' + catalog + '/labels', new URLSearchParams({ ids: id }), controller.signal)
+    if (!controller.signal.aborted) historicalLabel.value = rows[0]?.label || ''
+  } catch { /* Una referencia histórica conserva su valor interno. */ }
+}, { immediate: true })
+const displayLabel = row => (source.value?.path?.includes('reference-data/') ||
+  ['call-types', 'document-types'].includes(props.source)) ? (row.label || row.name || optionLabel(row)) : optionLabel(row)
 const knownLabel = computed(() => {
   const knownRow = known.value[String(props.modelValue)]
-  return knownRow ? optionLabel(knownRow) : 'Referencia actual (' + props.modelValue + ')'
+  return knownRow ? displayLabel(knownRow) : historicalLabel.value || 'Referencia actual'
 })
 function searchOptions() {
   page.value = 1
@@ -69,7 +82,7 @@ function searchOptions() {
     <template v-else>
       <option v-if="pinned" :value="modelValue">{{ knownLabel }}</option>
       <option v-for="row in options" :key="row.id" :value="row.id">
-        {{ optionLabel(row) }}{{ row.closesAt ? ' · Cierra ' + formatValue(row.closesAt, 'closesAt') : '' }}
+        {{ displayLabel(row) }}{{ row.closesAt ? ' · Cierra ' + formatValue(row.closesAt, 'closesAt') : '' }}
       </option>
     </template>
   </select>

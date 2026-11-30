@@ -14,7 +14,8 @@ public sealed class ResearchersController(AppDbContext db, ICurrentActor actor, 
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<Researchers, ResearchersResponse>> ToResponse = row =>
-        new(row.Id, row.UserId, row.Orcid, row.ProfessionalSummary, row.ResearchInterests, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.UserId, row.Orcid, row.ProfessionalSummary, row.ResearchInterests, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName };
 
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] ResearchersQuery query, CancellationToken ct)
@@ -27,7 +28,7 @@ public sealed class ResearchersController(AppDbContext db, ICurrentActor actor, 
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.Orcid ?? "", pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.UserId, row.Orcid, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.UserId, row.Orcid, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -92,7 +93,10 @@ public sealed class ResearchersController(AppDbContext db, ICurrentActor actor, 
     }
 }
 
-public sealed record ResearchersResponse(long Id, long UserId, string? Orcid, string? ProfessionalSummary, string? ResearchInterests, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ResearchersResponse(long Id, long UserId, string? Orcid, string? ProfessionalSummary, string? ResearchInterests, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? UserName { get; init; }
+}
 
 public sealed class ResearchersRequest : ResearchRecordRequest
 {

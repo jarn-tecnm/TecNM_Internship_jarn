@@ -86,9 +86,9 @@ async function close() {
     <p v-if="message" class="tecnm-alert tecnm-alert-danger" role="alert">{{ message }}</p>
     <form v-if="showTestLogin" class="tecnm-form-stack" @submit.prevent="testLogin">
       <div class="tecnm-form-group">
-        <label for="research-test-username">Usuario</label>
+        <label for="research-test-username">{{ options?.testUserAccountsEnabled ? 'Usuario o correo' : 'Usuario' }}</label>
         <input id="research-test-username" v-model="username" class="tecnm-form-control"
-          autocomplete="username" maxlength="128" :disabled="busy" required>
+          autocomplete="username" maxlength="320" :disabled="busy" required>
       </div>
       <div class="tecnm-form-group">
         <label for="research-test-password">Contraseña</label>

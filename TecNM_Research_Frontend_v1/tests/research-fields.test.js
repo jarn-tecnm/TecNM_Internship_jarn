@@ -35,3 +35,12 @@ test('institutional badges distinguish an inactive record from a hidden record',
   assert.deepEqual(badgeFor('isVisible', false), { type: 'neutral', label: 'Oculto' })
   assert.deepEqual(badgeFor('processingStatus', 'withdrawn'), { type: 'rejected', label: 'Retirado' })
 })
+
+test('visible references use catalog labels and business folios instead of internal numbers', async () => {
+  const { referenceText, technicalId } = await import('../src/features/research/shared/fields.js')
+  assert.equal(referenceText({ documentTypeId: 17 }, 'documentTypeId', '/documents', { 'document-types:17': 'Informe técnico' }), 'Informe técnico')
+  assert.equal(referenceText({ projectId: 49, projectCode: 'PR-2026-01', projectName: 'Proyecto' }, 'projectId'), 'PR-2026-01')
+  assert.equal(referenceText({ committeeId: 27 }, 'committeeId'), 'Referencia no disponible')
+  assert.equal(technicalId('student_number'), false)
+  assert.equal(technicalId('organization_id'), true)
+})

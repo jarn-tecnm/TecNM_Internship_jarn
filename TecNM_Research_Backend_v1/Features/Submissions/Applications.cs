@@ -15,14 +15,14 @@ public sealed class ApplicationsController(AppDbContext db, ICurrentActor actor,
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsApplications, ApplicationResponse>> Projection = a =>
-        new(a.Id, a.ProjectId, a.CallId, a.ApplicationNumber, a.AppliedAt, a.RequestedAmount, a.IsActive, a.DisplayOrder, a.Notes);
+        new(a.Id, a.ProjectId, a.CallId, a.ApplicationNumber, a.AppliedAt, a.RequestedAmount, a.IsActive, a.DisplayOrder, a.Notes) { CallName = a.Call == null ? null : a.Call.Name };
 
     [HttpGet]
     public async Task<IActionResult> List(long projectId, [FromQuery] PageQuery query, CancellationToken ct)
     {
         await RequireFinancialAccess(projectId, false, ct);
         return await Page(Records<ProjectsApplications>(query).Where(a => a.ProjectId == projectId), query,
-            a => new { a.Id, a.ProjectId, a.CallId, a.ApplicationNumber, a.AppliedAt, a.RequestedAmount, a.IsActive }, ct);
+            a => new { a.Id, a.ProjectId, a.CallId, a.ApplicationNumber, a.AppliedAt, a.RequestedAmount, a.IsActive, CallName = a.Call.Name }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -76,7 +76,10 @@ public sealed class ApplicationsController(AppDbContext db, ICurrentActor actor,
 }
 
 public sealed record ApplicationResponse(long Id, long ProjectId, long CallId, string? ApplicationNumber, DateTime? AppliedAt,
-    decimal RequestedAmount, bool IsActive, int DisplayOrder, string? Notes);
+    decimal RequestedAmount, bool IsActive, int DisplayOrder, string? Notes)
+{
+    public string? CallName { get; init; }
+}
 
 public sealed class ApplicationRequest : ResearchRecordRequest
 {

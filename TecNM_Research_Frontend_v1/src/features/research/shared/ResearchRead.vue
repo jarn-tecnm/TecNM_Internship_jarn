@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { errorMessage, isCanceled, read } from './researchApi'
 import ResearchFacts from './ResearchFacts.vue'
 
-const props = defineProps({ path: String, title: String, revision: Number, columns: Array })
+const props = defineProps({ path: String, title: String, revision: Number, columns: Array, context: Object })
 const data = ref(null)
 const busy = ref(false)
 const error = ref('')
@@ -31,6 +31,6 @@ watch([() => props.path, () => props.revision, retry], async (_, previous, onCle
     <p v-else-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">
       {{ error }} <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="retry++">Reintentar</button>
     </p>
-    <slot v-else :data="data"><ResearchFacts :record="data" :columns="columns" /></slot>
+    <slot v-else :data="data"><ResearchFacts :record="data" :columns="columns" :path="path" :context="context" /></slot>
   </section>
 </template>

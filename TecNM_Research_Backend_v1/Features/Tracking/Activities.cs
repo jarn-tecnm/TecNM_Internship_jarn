@@ -14,7 +14,12 @@ public sealed class ActivitiesController(AppDbContext db, ICurrentActor actor, R
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<Activities, ActivitiesResponse>> ToResponse = row =>
-        new(row.Id, row.MilestoneId, row.Title, row.Description, row.StartsOn, row.EndsOn, row.ResponsibleParticipantId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.MilestoneId, row.Title, row.Description, row.StartsOn, row.EndsOn, row.ResponsibleParticipantId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        {
+            ResponsibleParticipantName = row.ResponsibleParticipant == null || row.ResponsibleParticipant.Researcher == null ||
+                row.ResponsibleParticipant.Researcher.User == null ? null :
+                row.ResponsibleParticipant.Researcher.User.GivenName + " " + row.ResponsibleParticipant.Researcher.User.FamilyName
+        };
 
     [HttpGet]
     public async Task<IActionResult> List(long milestoneId, [FromQuery] ActivitiesQuery query, CancellationToken ct)
@@ -29,7 +34,9 @@ public sealed class ActivitiesController(AppDbContext db, ICurrentActor actor, R
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.Title, pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.MilestoneId, row.Title, row.Description, row.StartsOn, row.EndsOn, row.ResponsibleParticipantId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.MilestoneId, row.Title, row.Description, row.StartsOn, row.EndsOn, row.ResponsibleParticipantId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy,
+            ResponsibleParticipantName = row.ResponsibleParticipant == null ? null :
+                row.ResponsibleParticipant.Researcher.User.GivenName + " " + row.ResponsibleParticipant.Researcher.User.FamilyName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -116,7 +123,10 @@ public sealed class ActivitiesController(AppDbContext db, ICurrentActor actor, R
     }
 }
 
-public sealed record ActivitiesResponse(long Id, long MilestoneId, string Title, string? Description, DateOnly StartsOn, DateOnly EndsOn, long? ResponsibleParticipantId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ActivitiesResponse(long Id, long MilestoneId, string Title, string? Description, DateOnly StartsOn, DateOnly EndsOn, long? ResponsibleParticipantId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? ResponsibleParticipantName { get; init; }
+}
 
 public sealed class ActivitiesRequest : ResearchRecordRequest
 {

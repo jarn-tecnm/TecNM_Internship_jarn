@@ -14,7 +14,8 @@ public sealed class ProjectsAcademicGroupsController(AppDbContext db, ICurrentAc
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ProjectsAcademicGroups, ProjectsAcademicGroupsResponse>> ToResponse = row =>
-        new(row.Id, row.ProjectId, row.AcademicGroupId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ProjectId, row.AcademicGroupId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { AcademicGroupCode = row.AcademicGroup == null ? null : row.AcademicGroup.Code, AcademicGroupName = row.AcademicGroup == null ? null : row.AcademicGroup.Name };
 
     [HttpGet]
     public async Task<IActionResult> List(long projectId, [FromQuery] ProjectsAcademicGroupsQuery query, CancellationToken ct)
@@ -22,7 +23,7 @@ public sealed class ProjectsAcademicGroupsController(AppDbContext db, ICurrentAc
         await RequireProject(projectId, false, ct);
         var rows = Records<ProjectsAcademicGroups>(query).Where(row => row.ProjectId == projectId);
         if (query.AcademicGroupId is long academicGroupId) rows = rows.Where(row => row.AcademicGroupId == academicGroupId);
-        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.AcademicGroupId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.ProjectId, row.AcademicGroupId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, AcademicGroupCode = row.AcademicGroup == null ? null : row.AcademicGroup.Code, AcademicGroupName = row.AcademicGroup == null ? null : row.AcademicGroup.Name }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -78,7 +79,11 @@ public sealed class ProjectsAcademicGroupsController(AppDbContext db, ICurrentAc
     }
 }
 
-public sealed record ProjectsAcademicGroupsResponse(long Id, long ProjectId, long AcademicGroupId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ProjectsAcademicGroupsResponse(long Id, long ProjectId, long AcademicGroupId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? AcademicGroupCode { get; init; }
+    public string? AcademicGroupName { get; init; }
+}
 
 public sealed class ProjectsAcademicGroupsRequest : ResearchRecordRequest
 {

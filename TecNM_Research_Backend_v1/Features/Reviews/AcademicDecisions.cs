@@ -14,7 +14,12 @@ public sealed class AcademicDecisionsController(AppDbContext db, ICurrentActor a
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<AcademicAuthorizationsHistory, DecisionResponse>> Projection = d =>
-        new(d.Id, d.SubmissionId, d.StatusId, d.AuthorizedBy, d.DecidedAt, d.Rationale, d.DocumentId);
+        new(d.Id, d.SubmissionId, d.StatusId, d.AuthorizedBy, d.DecidedAt, d.Rationale, d.DocumentId)
+        {
+            DocumentName = d.Document == null ? null : d.Document.OriginalFileName,
+            AuthorizedByName = d.AuthorizedByNavigation == null ? null :
+                d.AuthorizedByNavigation.GivenName + " " + d.AuthorizedByNavigation.FamilyName
+        };
 
     [HttpGet("{submissionId:long:min(1)}/academic-decisions")]
     public async Task<IActionResult> List(long submissionId, [FromQuery] PageQuery query, CancellationToken ct)
@@ -99,7 +104,11 @@ public sealed class AcademicDecisionsController(AppDbContext db, ICurrentActor a
 }
 
 public sealed record DecisionResponse(long Id, long SubmissionId, long StatusId, long AuthorizedBy, DateTime DecidedAt,
-    string Rationale, long DocumentId);
+    string Rationale, long DocumentId)
+{
+    public string? DocumentName { get; init; }
+    public string? AuthorizedByName { get; init; }
+}
 public sealed class DecisionRequest
 {
     [Range(1, long.MaxValue)] public long StatusId { get; init; }
