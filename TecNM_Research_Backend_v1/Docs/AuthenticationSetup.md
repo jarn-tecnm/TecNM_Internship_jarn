@@ -1,6 +1,6 @@
 # Configuración y operación del acceso de Investigación
 
-La implementación conserva el flujo original: ticket → cookie/state → authorize central en navegador → code/state → exchange entre backends → sesión Research. No implementa PKCE para módulos, contraseñas locales o cierre global.
+La implementación conserva el flujo original: ticket → cookie/state → authorize central en navegador → code/state → exchange entre backends → sesión Research. Las sesiones de pruebas en Development se describen a continuación. El acceso institucional sigue el contrato de LoginControl.
 
 ## Estado inicial
 
@@ -13,6 +13,24 @@ Aplicar SOLO `Docs/DataBase/Migrations/20261113_research_logincontrol_tables.sql
 `install_tecnm_research_db.sql` es un instalador de desarrollo DESTRUCTIVO preexistente: recrea la base y contiene datos demo. Solo para una base nueva/descartable; ahora incluye las tres tablas antes de RESET ROLE para preservar propietario. Nunca utilizar ese instalador para actualizar una base existente.
 
 El instalador define IsActive sin comillas, que PostgreSQL almacena como isactive. Se corrigió ese mapeo en AppDbContext.Authentication.cs sin modificar el scaffold generado. Si una base desplegada utiliza columnas realmente entrecomilladas "IsActive", alinear explícitamente el esquema/mapeo antes de desplegar; readiness no sustituye ese inventario.
+
+## Acceso de pruebas sin LoginControl
+
+1. Si la base de Research ya tiene las tablas de autenticación, aplica `Docs/DataBase/Migrations/20261130_research_test_login.sql` sobre tu base de desarrollo. Para una instalación nueva, el instalador ya incluye el cambio. La cuenta de conexión necesita poder consultar los catálogos de acceso y crear el usuario y su asignación en `access.users` y `access.users_roles`.
+2. Define las variables siguientes en el **proceso del backend**. Mantén los valores de usuario y contraseña fuera del repositorio y de las variables `VITE_*`.
+
+   | Variable | Valor |
+   | --- | --- |
+   | `ASPNETCORE_ENVIRONMENT` | `Development` (el perfil ResearchHttps ya lo configura). |
+   | `LoginControl__Enabled` | `false` mientras el portal central no esté habilitado. |
+   | `ResearchTestLogin__Enabled` | `true`. |
+   | `ResearchTestLogin__Username` | Usuario que tú elijas. |
+   | `ResearchTestLogin__Password` | Contraseña que tú elijas, de 12 a 256 caracteres. |
+
+3. Reinicia el backend y abre `https://localhost:5085/auth/login` con el frontend ejecutándose por HTTPS. Aparece **Ingresar para pruebas**. El primer acceso correcto crea una identidad propia de pruebas con el rol activo `administrator`. Su sesión tiene todos los permisos activos del catálogo. PostgreSQL conserva la identidad para auditoría y la sesión revocable. Las credenciales permanecen en el entorno del backend. Los endpoints de negocio siguen aplicando sus reglas, incluidos los roles específicos donde los exija el flujo.
+4. Para retirar el acceso, deshabilita `ResearchTestLogin__Enabled` y reinicia. Mientras esté deshabilitado, sus cookies no autentican. Para invalidar las sesiones antes de volver a habilitarlo o al rotar credenciales, usa **Cerrar mis sesiones de Investigación** mientras tengas acceso a esa cuenta.
+
+El backend expone GET `/api/v1/session/options` para que Vue conozca los modos disponibles y POST `/api/v1/session/test-login` para autenticar con usuario y contraseña. El POST requiere HTTPS, origen permitido y CSRF, y aplica el límite de intentos por IP de la sesión. Fuera de Development, habilitar la opción produce un error de configuración de arranque.
 
 ## Registro central
 

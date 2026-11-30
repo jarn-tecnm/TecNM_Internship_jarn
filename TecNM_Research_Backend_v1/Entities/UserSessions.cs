@@ -11,5 +11,5 @@ public partial class UserSessions
     public DateTime LastSeenAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public string? RevokedReason { get; set; }
-    public Guid SourceAttemptId { get; set; }
+    public Guid? SourceAttemptId { get; set; }
 }

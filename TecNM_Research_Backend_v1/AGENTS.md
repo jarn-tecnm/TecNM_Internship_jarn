@@ -4,11 +4,11 @@ Sistema REST de proyectos de investigación. ASP.NET Core .NET 10, EF Core DB-fi
 
 - Leer Docs/Specs/Authentication/README.md antes de cambiar autenticación.
 - Organizar por Features/; agrupar controller, servicio y DTOs cuando sea legible. No agregar Repository, Mediator o interfaces que dupliquen EF sin una necesidad concreta.
-- LoginControl autentica con ticket/state/code. Research canjea desde su backend y crea una cookie local revocable. Sin contraseñas locales, PKCE para módulos o JWT central compartido.
+- LoginControl autentica con ticket/state/code. Research canjea desde su backend y crea una cookie local revocable. El acceso por contraseña de pruebas solo se habilita explícitamente en Development con variables de entorno del backend. LoginControl conserva su contrato.
 - Secrets fuera de git y de VITE_*. Cookies HttpOnly/Secure; CSRF en mutaciones; APIs devuelven 401/403 JSON.
 - Mantener Entities/AppDbContext generados sin lógica manual. Extensiones de autenticación en Data/AppDbContext.Authentication.cs; las tablas técnicas de seguridad no requieren campos de presentación ni BaseEntity.
 - ICurrentActor solo procede de ResearchSession validada. DevelopmentActor no es un bypass.
-- Roles/permisos exactos desde DB. Usuario nuevo sin roles, nunca administrador automático.
+- Roles/permisos exactos desde DB. El usuario nuevo de LoginControl ingresa sin roles. La cuenta independiente de pruebas usa el rol administrator y los permisos activos.
 - No crear CRUDs de catálogos ni cargar usuarios demo en producción. Cambios SQL aditivos y explícitos, nunca al arrancar.
 - Mantener paginación, DTOs y reglas de dominio existentes; autorizar también recursos/descargas.
 - Probar con PostgreSQL aislado y proveedor simulado. Registrar evidencia real y límites; build no demuestra login funcional.

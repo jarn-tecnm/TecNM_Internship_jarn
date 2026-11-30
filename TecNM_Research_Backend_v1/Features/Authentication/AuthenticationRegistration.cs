@@ -30,6 +30,7 @@ public static class AuthenticationRegistration
             throw new InvalidOperationException("Configura ResearchAccess:DataProtectionKeysPath para persistir las claves de cookies.");
         var protection = services.AddDataProtection().SetApplicationName("TecNM.Research");
         if (!string.IsNullOrWhiteSpace(keys)) protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
+        services.AddSingleton(new DevelopmentLoginSettings(environment));
         services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpCurrentActor>();
@@ -134,6 +135,10 @@ public static class SecurityProblems
         {
             "authentication_required" => "Se requiere una sesión válida de Investigación.",
             "permission_denied" => "No tienes permiso para esta operación.",
+            "invalid_credentials" => "Usuario o contraseña incorrectos.",
+            "account_switch_required" => "Cierra la sesión actual antes de cambiar de cuenta.",
+            "local_account_disabled" => "La cuenta de pruebas no está habilitada.",
+            "administrator_role_unavailable" => "Falta un rol administrator activo en la base de Investigación.",
             "csrf_invalid" => "La comprobación de seguridad de la solicitud no es válida.",
             "rate_limited" => "Demasiadas solicitudes. Inténtalo nuevamente en un minuto.",
             _ => "El servicio no está disponible temporalmente."

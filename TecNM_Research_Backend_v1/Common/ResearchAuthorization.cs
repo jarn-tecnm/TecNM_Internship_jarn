@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using TecNM.Research.Data;
+using TecNM.Research.Features.Authentication;
 
 namespace TecNM.Research.Common;
 
@@ -15,7 +16,7 @@ public sealed record AccessProfile(string[] Roles, string[] Permissions)
 {
     public bool Administrator => Roles.Contains("administrator", StringComparer.Ordinal);
 }
-public sealed class ResearchAccessProfile(AppDbContext db, ICurrentActor actor)
+public sealed class ResearchAccessProfile(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     private Task<AccessProfile>? value;
     public Task<AccessProfile> GetAsync(CancellationToken ct) => value ??= LoadAsync(ct);
@@ -25,10 +26,16 @@ public sealed class ResearchAccessProfile(AppDbContext db, ICurrentActor actor)
         var assignments = db.UsersRoles.AsNoTracking().Where(x => x.UserId == id && x.IsActive && x.DeletedAt == null
             && x.Role.IsActive && x.Role.DeletedAt == null);
         var roles = await assignments.Select(x => x.Role.Code).Distinct().OrderBy(x => x).ToArrayAsync(ct);
-        var permissions = await db.RolesPermissions.AsNoTracking().Where(x => x.IsActive && x.DeletedAt == null
-            && x.Permission.IsActive && x.Permission.DeletedAt == null
-            && assignments.Any(a => a.RoleId == x.RoleId))
-            .Select(x => x.Permission.Code).Distinct().OrderBy(x => x).ToArrayAsync(ct);
+        var activePermissions = db.CPermissions.AsNoTracking().Where(permission => permission.IsActive && permission.DeletedAt == null);
+        var isTestAdministrator = http.HttpContext?.Items[typeof(UserSession)] is UserSession { SourceAttemptId: null }
+            && roles.Contains("administrator", StringComparer.Ordinal);
+        if (!isTestAdministrator)
+        {
+            activePermissions = activePermissions.Where(permission => db.RolesPermissions.Any(grant =>
+                grant.PermissionId == permission.Id && grant.IsActive && grant.DeletedAt == null
+                && assignments.Any(assignment => assignment.RoleId == grant.RoleId)));
+        }
+        var permissions = await activePermissions.Select(permission => permission.Code).Distinct().OrderBy(code => code).ToArrayAsync(ct);
         return new(roles, permissions);
     }
 }

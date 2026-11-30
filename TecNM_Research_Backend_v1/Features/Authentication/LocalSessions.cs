@@ -12,17 +12,20 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<ResearchAccessOptions> settings,
-    IOptions<LoginControlOptions> central, AuthEvents events)
+    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events)
 {
     public static Guid? SessionId(ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue("session_id"), out var id) ? id : null;
     public async Task<UserSession?> ValidateAsync(ClaimsPrincipal user, CancellationToken ct)
     {
-        if (!central.Value.Enabled || SessionId(user) is not Guid sid
+        if ((!central.Value.Enabled && !development.Enabled) || SessionId(user) is not Guid sid
             || !long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)) return null;
         var now = clock.GetUtcNow().UtcDateTime;
         var session = await db.Set<UserSession>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == sid && s.UserId == uid, ct);
         if (session is null || session.RevokedAt != null) return null;
-        var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null, ct);
+        var testSession = session.SourceAttemptId is null;
+        if (testSession ? !development.Enabled : !central.Value.Enabled) return null;
+        var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null
+            && (!testSession || u.IdentityProvider == DevelopmentLoginSettings.IdentityProvider), ct);
         if (!active || session.AbsoluteExpiresAt <= now || session.IdleExpiresAt <= now)
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -49,7 +52,7 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
         }
         return session;
     }
-    public UserSession Create(long userId, Guid attemptId)
+    public UserSession Create(long userId, Guid? attemptId)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         var session = new UserSession { Id = Guid.NewGuid(), UserId = userId, SourceAttemptId = attemptId, CreatedAt = now, LastSeenAt = now,
@@ -95,7 +98,7 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
                 .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, "failed").SetProperty(a => a.CompletedAt, now)
                     .SetProperty(a => a.FailureCode, "logout_all"), ct);
         var sessions = await db.Set<UserSession>().Where(s => s.RevokedAt == null
-            && ((uid != null && s.UserId == uid) || s.Id == sid || ids.Contains(s.SourceAttemptId))).ToListAsync(ct);
+            && ((uid != null && s.UserId == uid) || s.Id == sid || (s.SourceAttemptId.HasValue && ids.Contains(s.SourceAttemptId.Value)))).ToListAsync(ct);
         foreach (var session in sessions)
         {
             session.RevokedAt = now; session.RevokedReason = all ? "logout_all" : "logout";

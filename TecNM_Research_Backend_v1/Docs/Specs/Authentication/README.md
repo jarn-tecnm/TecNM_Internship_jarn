@@ -26,6 +26,8 @@ Se conserva el flujo original del profesor: portal central → ticket → recept
 | [11-central-limitations.spec.md](11-central-limitations.spec.md) | Revocación global y funcionalidades bloqueadas por contrato. |
 | [configuration.example.json](configuration.example.json) | Configuración no secreta de referencia. |
 
+Para probar los módulos antes de habilitar LoginControl, consultar [acceso de pruebas en Development](../../AuthenticationSetup.md#acceso-de-pruebas-sin-logincontrol).
+
 ## Fuentes y trazabilidad
 
 - LoginControl: commit `9ff993ceb908e532c73ba34957e31053b74d5cf3`.

@@ -3132,7 +3132,7 @@ CREATE TABLE access.user_sessions (
     last_seen_at         timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP,
     revoked_at           timestamptz NULL,
     revoked_reason       varchar(64) NULL,
-    source_attempt_id    uuid        NOT NULL,
+    source_attempt_id    uuid        NULL,
 
     CONSTRAINT user_sessions_pkey PRIMARY KEY (id),
     CONSTRAINT user_sessions_source_attempt_key UNIQUE (source_attempt_id),
@@ -3177,7 +3177,7 @@ COMMENT ON TABLE access.user_sessions IS
 COMMENT ON COLUMN access.user_sessions.id IS
     'UUID local nuevo por ingreso. No entregar sin protección como cookie de autenticación.';
 COMMENT ON COLUMN access.user_sessions.source_attempt_id IS
-    'Una sesión por intento. La aplicación debe verificar, en la misma transacción, estado succeeded y resolved_user_id = user_id.';
+    'NULL para el acceso de pruebas en Development. Las sesiones de LoginControl conservan un intento exitoso único.';
 COMMENT ON COLUMN access.user_sessions.absolute_expires_at IS
     'Límite absoluto local. No se extiende por actividad y no representa el vencimiento central, que el canje no entrega.';
 COMMENT ON COLUMN access.user_sessions.idle_expires_at IS

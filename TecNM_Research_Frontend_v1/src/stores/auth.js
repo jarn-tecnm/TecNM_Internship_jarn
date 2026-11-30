@@ -42,6 +42,11 @@ export const useAuthStore = defineStore('auth', () => {
     })()
     return currentRequest
   }
+  async function loginForTesting(username, password) {
+    await apiClient.post('/v1/session/test-login', { username, password })
+    clear()
+    await refresh()
+  }
   async function logout(all = false) {
     generation++; currentRequest = null
     status.value = user.value ? (roles.value.length ? 'authenticated' : 'pending_permissions') : 'anonymous'
@@ -57,5 +62,5 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.assign('/api/v1/session/start?returnUrl=' + encodeURIComponent(returnUrl))
   }
   return { status, user, session, error, roles, permissions, isAuthenticated, isAdmin, userDisplayName,
-    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, logout, start }
+    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginForTesting, logout, start }
 })

@@ -1,6 +1,6 @@
 # AUTH-06 · Frontend Vue 3
 
-Aplica a `TecNM_Research_Frontend_v1`. No implementar formularios de correo/contraseña ni botones de Google/Microsoft locales. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
+Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza mediante LoginControl. En Development, el formulario de pruebas descrito en [Configuración de acceso](../../AuthenticationSetup.md#acceso-de-pruebas-sin-logincontrol) depende de las opciones devueltas por el backend. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
 
 ## Rutas
 

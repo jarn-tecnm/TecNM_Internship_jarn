@@ -5,14 +5,14 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class AuthenticationCleanup(IServiceScopeFactory scopes, IOptions<AuthenticationRetentionOptions> settings,
-    IOptions<LoginControlOptions> central, TimeProvider clock, ILogger<AuthenticationCleanup> logger) : BackgroundService
+    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, TimeProvider clock, ILogger<AuthenticationCleanup> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(settings.Value.CleanupIntervalMinutes), clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (!central.Value.Enabled) continue;
+            if (!central.Value.Enabled && !development.Enabled) continue;
             try { await CleanAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning("Limpieza de autenticación pendiente ({ErrorType}).", e.GetType().Name); }

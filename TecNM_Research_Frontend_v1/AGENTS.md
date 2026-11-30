@@ -2,7 +2,7 @@
 
 Vue 3 Composition API, Pinia, Router y Axios. Leer ../TecNM_Research_Backend_v1/Docs/Specs/Authentication/06-frontend.spec.md.
 
-- Acceso solo mediante LoginControl; sin formulario de contraseña, tokens en storage o API key en Vue.
+- Usar LoginControl para acceso institucional. Mostrar el formulario de pruebas solo cuando la API indique que está habilitado. Mantener credenciales y tokens fuera del almacenamiento del navegador.
 - Store en memoria, identidad y permisos exactos de /api/v1/session/me. Guards de UX; servidor aplica autorización.
 - Todas las peticiones por services/api.js; cookies same-origin y X-CSRF-TOKEN para mutaciones.
 - No convertir 403 o 503 en bucles de login. Logout espera revocación confirmada.
