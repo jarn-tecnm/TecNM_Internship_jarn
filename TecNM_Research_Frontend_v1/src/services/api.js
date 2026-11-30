@@ -1,91 +1,45 @@
 import axios from 'axios'
 
-export const apiClient = axios.create({
-  baseURL: '/api',
-  headers: {
-    'Content-Type': 'application/json',
-  },
-})
+export const apiClient = axios.create({ baseURL: '/api', withCredentials: true })
+let csrfToken = null
+let csrfRequest = null
+let csrfVersion = 0
 
-// Interceptor de Request: inyecta el token Bearer en cada petición
-apiClient.interceptors.request.use(
-  (config) => {
-    const token = sessionStorage.getItem('authToken')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    } else if (config.headers?.Authorization) {
-      delete config.headers.Authorization
-    }
-    if (config.data instanceof FormData && config.headers) {
-      delete config.headers['Content-Type']
-    }
-    return config
-  },
-  (error) => Promise.reject(error)
-)
-
-// Interceptor de Response: captura 401 Unauthorized y redirige a login
-apiClient.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const url = error.config?.url || ''
-    const isAuthRequest = url.includes('/auth/login') || url.includes('auth/login')
-    if (error.response?.status === 401 && !isAuthRequest) {
-      sessionStorage.removeItem('authToken')
-      sessionStorage.removeItem('authUser')
-      if (window.location.pathname !== '/auth/login') {
-        window.location.href = '/auth/login'
-      }
-    }
-    return Promise.reject(error)
+export function resetCsrf() { csrfVersion++; csrfToken = null; csrfRequest = null }
+async function getCsrf() {
+  if (csrfToken) return csrfToken
+  if (!csrfRequest) {
+    const version = csrfVersion
+    csrfRequest = apiClient.get('/v1/session/csrf').then(({ data }) => {
+      if (version !== csrfVersion) throw new Error('La sesión cambió. Repite la operación.')
+      csrfToken = data.requestToken
+      return csrfToken
+    }).finally(() => { if (version === csrfVersion) csrfRequest = null })
   }
-)
-
-export default apiClient
-
-/**
- * Procesa errores de subida de archivo para dar una razón clara, minimalista
- * y sin revelar rutas, trazas ni datos sensibles del servidor.
- */
-export function getUploadErrorMessage(err, defaultAction = 'subir el archivo') {
-  if (!err) return `No se pudo ${defaultAction}: error desconocido.`
-  const status = err.response?.status
-  if (status === 413) {
-    return `No se pudo ${defaultAction}: el archivo supera el límite máximo permitido de 5MB.`
-  }
-  if (status === 415) {
-    return `No se pudo ${defaultAction}: formato de archivo no permitido (solo PDF, JPG o PNG).`
-  }
-  if (status === 403) {
-    return `No se pudo ${defaultAction}: no cuenta con permisos para adjuntar este documento.`
-  }
-  if (status === 404) {
-    return `No se pudo ${defaultAction}: el registro o expediente no fue encontrado.`
-  }
-  if (status === 400 || status === 409 || status === 422) {
-    const raw = err.response?.data?.message || err.response?.data?.title
-    if (raw && typeof raw === 'string') {
-      const clean = raw.trim()
-      const hasSensitive =
-        clean.includes('/') ||
-        clean.includes('\\') ||
-        clean.includes('Exception') ||
-        clean.includes('at ') ||
-        clean.includes('SELECT') ||
-        clean.includes('INSERT') ||
-        clean.includes('Stack') ||
-        clean.length > 150
-      if (!hasSensitive) {
-        return `No se pudo ${defaultAction}: ${clean}`
-      }
-    }
-    return `No se pudo ${defaultAction}: los datos o el formato del archivo no son válidos.`
-  }
-  if (status >= 500) {
-    return `No se pudo ${defaultAction}: servicio temporalmente no disponible. Intente más tarde.`
-  }
-  if (!err.response && (err.code === 'ECONNABORTED' || err.message?.toLowerCase().includes('network'))) {
-    return `No se pudo ${defaultAction}: problema de conexión con el servidor.`
-  }
-  return `No se pudo ${defaultAction}. Intente nuevamente.`
+  return csrfRequest
 }
+apiClient.interceptors.request.use(async config => {
+  // La identidad viaja únicamente en la cookie HttpOnly del servidor.
+  config.headers.delete('Authorization')
+  if (config.data instanceof FormData) config.headers.delete('Content-Type')
+  if (!['get', 'head', 'options'].includes((config.method || 'get').toLowerCase()))
+    config.headers.set('X-CSRF-TOKEN', await getCsrf())
+  return config
+})
+apiClient.interceptors.response.use(response => response, error => {
+  const url = error.config?.url || ''
+  if (error.response?.status === 401 && !url.includes('/session/')) {
+    resetCsrf()
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('research:unauthorized'))
+  }
+  if (error.response?.data?.code === 'csrf_invalid') resetCsrf()
+  // Ningún POST se repite automáticamente: su resultado podría ser ambiguo.
+  return Promise.reject(error)
+})
+export function getUploadErrorMessage(error, action = 'subir el archivo') {
+  const messages = { 401: 'La sesión venció.', 403: 'No tienes permiso para esta operación.',
+    404: 'El archivo no está disponible.', 413: 'El archivo supera el tamaño permitido.',
+    415: 'Formato de archivo no permitido.', 503: 'El servicio no está disponible temporalmente.' }
+  return messages[error?.response?.status] || `No se pudo ${action}. Revisa los datos e inténtalo nuevamente.`
+}
+export default apiClient

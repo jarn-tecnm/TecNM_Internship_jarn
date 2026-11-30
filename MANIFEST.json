@@ -1,0 +1,311 @@
+{
+  "repository": "jarn-tecnm/TecNM_Internship_jarn",
+  "base_commit": "462139b43a6607c9e66af8b0ce664ea38a168319",
+  "local_head": "bcad5ab13d1d181617acf5917b2a6d0991d0f176",
+  "files": [
+    {
+      "path": ".github/workflows/research-auth.yml",
+      "sha256": "52d5022d23af40f188068c83989c9e5941f909b592e27d7e499804a41039cd86"
+    },
+    {
+      "path": "TecNM.Research.slnx",
+      "sha256": "9261bb16b957027f01da6137e51f9969759be17ebfc2ad708800e852daa6ceea"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1.Tests/AuthTestApp.cs",
+      "sha256": "6d9e5950ca927368a82b6bce81db3c23a473a4284e6e8f00938171aa8363d753"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1.Tests/AuthenticationTests.cs",
+      "sha256": "54cf672c78580a36ef86671cf9b8c8ba22c1f8a19cf445f1f5b74fae561c8e84"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1.Tests/GlobalUsings.Authentication.cs",
+      "sha256": "b20e44b77b628c333fa7f4d425c3ab85b920006197f1523a2b654baa12922485"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1.Tests/TecNM.Research.Tests.csproj",
+      "sha256": "aded470d6c1624360134572c61477a1e5e148fa655b037ed9a9633217632e553"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/.gitignore",
+      "sha256": "f48b26672bccd35820feebc29c05ae7b131d2296fbb16103acdf5bd9f22d2c05"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/AGENTS.md",
+      "sha256": "1fa6345af026e50460252ca59f206940c0ea16a70550b372717d9cc6ae233890"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Common/ApiSupport.cs",
+      "sha256": "b40a32b29e89ef3ce68b1fc3c3510a0c80c651816bc35af1eee18ded91e74a6b"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Common/DatabaseErrors.cs",
+      "sha256": "827bb3a8bfebed7f89bc46308c3435e65222df3d55ccd5e23100232d0bdd87cc"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Common/ResearchAuthorization.cs",
+      "sha256": "13de948f653c6af0a93527365225994bcfa33b3e5b52d7c4db029047a1efd6ed"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Common/SharedServicesRegistration.cs",
+      "sha256": "bb2e71c842e267b2c6bf91e36a72e65a6cf5beafd9cb89bf4a86613fd4083141"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Data/AppDbContext.Authentication.cs",
+      "sha256": "91bc580ef8d60aa48c28ce0579fc4faeb2a7c62e41de8f4b8ad167b2071815dc"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/API.md",
+      "sha256": "a21a4292bc8d5cefcdb1bb29bbbff34995231aa791dca07e3591f671f728749d"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/AuthenticationSetup.md",
+      "sha256": "0ad99e0d7b1e7a0ea65e9d7d18cd6b929c0252efde5153a837aded3650ef33a6"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/DataBase/Migrations/20261113_research_logincontrol_grants.sql",
+      "sha256": "53a616a32e69537de96a261f9d5256c3d839c82eca0f465860bb30b6589dc3fd"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/DataBase/Migrations/20261113_research_logincontrol_tables.sql",
+      "sha256": "cfbd2eb0292bbc964d14ead1e583a2618f638a20b5a46868620e3120c55d2758"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/DataBase/install_tecnm_research_db.sql",
+      "sha256": "2de3cca17d20c89f6691157c163462ec8a173637b317569d3caf90e63ff8a6fc"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/00-scope-and-decisions.spec.md",
+      "sha256": "1362616ecd8031f409940ae339aad5cb111455ad46558fc55bc6c239911c1a3b"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/01-logincontrol-contract.spec.md",
+      "sha256": "11b28308d8eb173483e0bcedfd5e1ac40651e5a5965cc9d37dd3a44da6b9b3e6"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/02-access-receiver.spec.md",
+      "sha256": "c7ea3d2507641567e2f1704f0a8c1da6f88dab109a90a660d86126d48500424a"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/03-local-identity.spec.md",
+      "sha256": "e23c1f796970939742cf65dc846ddadc1607d60074317ec9bbf15e8f68888a6c"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/04-local-sessions.spec.md",
+      "sha256": "c0689fad34db71a4cc2319bced7d654c2b6690e48b94820feb811bf5d42c97e4"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/05-permissions-and-audit.spec.md",
+      "sha256": "9f0332ada46fbfe2a188c032a43ce16ee3b92841d9e9b82424e40b74ca7df0d7"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/06-frontend.spec.md",
+      "sha256": "0c8b68d5c159cbe66052b7d778f6c4715e7f2e36802de8e27f8c26d19c446eb8"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/07-persistence.spec.md",
+      "sha256": "5d46f9e535f067598336a2289b887c7c9025a1a8d7d5ef482bbc487d855d0859"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/08-security-and-operations.spec.md",
+      "sha256": "d515dafd4183fd6ae38877b5d61584f05f84885bce451ea1042e707f2e9eba5f"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/09-acceptance-tests.spec.md",
+      "sha256": "b3878f287b5628fc84671eb0ed2d68c04fb17e6b48b91ee387018a13527bd07b"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/10-implementation-and-agents.spec.md",
+      "sha256": "1aad6da53b09bd3dde50f9afd98779063cedfb447e15e49074a5fd4eeacf78de"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/11-central-limitations.spec.md",
+      "sha256": "a0cf669d38a07c9c932cd2271fab1e2ed05556fd85f5366306b847f15e8963d6"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/README.md",
+      "sha256": "8dd836e685f4c46d68b539f8a905c007032e64cc0113355e264e7e085ee8b4d3"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/Verification.md",
+      "sha256": "151e4080fa0764350844d2e465e931c16ac8e0c5c197ca6f8e3a694a73432a4d"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/Specs/Authentication/configuration.example.json",
+      "sha256": "00042d46e4d08fd03735308d9f07fecd2f76875979af05eda7ef53188ae143a3"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Docs/research-nginx.example.conf",
+      "sha256": "0fc164c802a478100760bb08b4ec61356a9a294dd09f7ce23437829ed8fbf676"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Entities/AuthEvents.cs",
+      "sha256": "5cf2fb88565834790f2255c5901e32357106a0c685ce308f066836239c9e5d16"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Entities/LoginAttempts.cs",
+      "sha256": "2aedad9d00939649643bfcfea94c4f38d68988508cf56f114829eafa061d6d23"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Entities/UserSessions.cs",
+      "sha256": "449915e03d52c9b368d2e35283e616353860084796c002c907238cc62fe9ae35"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AccessCookies.cs",
+      "sha256": "bcdc0c408d8eec415c0a89d61758228816a4272c67b4d38ecdf6eec852b0fdc4"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AuthEvents.cs",
+      "sha256": "d2d519b71c9cfbb2ca693b90c0b2444f446d08d99eeef03d3be8165710e824aa"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AuthMetrics.cs",
+      "sha256": "c2301fe30ae1596fe181cf99f8202e52b8d2e4626148a45c1bafe2cc824e11ce"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AuthenticationCleanup.cs",
+      "sha256": "887ca42bfa249c5e2b73c862aadb015d86139f417c4428aab87fd82f8ed06e1d"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AuthenticationOptions.cs",
+      "sha256": "6aaef2a1d33b975e5435f9bd104ad63e46f78b81ea9e37c0f1ccbb8d84a5320e"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/AuthenticationRegistration.cs",
+      "sha256": "71fa8827ac8bd6ae946ccbb877d86c74baeb1f3845bd617fcdab6cd2d47d846b"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/LocalIdentity.cs",
+      "sha256": "ebd0ad66296f2c130edf957231c4342ed3c7e5a3f9f10f6d74e860f883b80b78"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/LocalSessions.cs",
+      "sha256": "fb9a48fffef198147ddd9ed9960087d10573b8546f84ab3a4ab840a70247e949"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/LoginControlAccess.cs",
+      "sha256": "417ebdbcb2b66db2d8e5defb45a6fb73efc3f34b9817470f516cf5972c4fa09b"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Authentication/LoginControlClient.cs",
+      "sha256": "7bb0f5c2a139e8d78985c392af2a8c3e3af0a4011140381d36f392ce7e9eb991"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Calls/CallDocumentRequirements.cs",
+      "sha256": "ed7485c0ee06d5caba11ef8e353750561275d79c809b38f3645649ced8ee29d4"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Calls/CallRequirements.cs",
+      "sha256": "7f027df3e0aeff5dfc34794072b476e6af651274b3739c66ca061087b11b7908"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Calls/CallTypes.cs",
+      "sha256": "397c7a40f4c6d7ab90b62f83f2033c6affc7031d392d7b3df7d34761c8e4d485"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Calls/Calls.cs",
+      "sha256": "e4d2f59ef5a0291b8f2033bcc2565d19b7811349e201b9dcb66c7bbb3eddba13"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Documents/DocumentTypes.cs",
+      "sha256": "a47a13673b191b1f1b9828ab8544005cc43b58d007ebc0ec0d895b8eecc05db9"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Documents/Documents.cs",
+      "sha256": "537d670696297f9b05f69fc468855abaee7b55da46623ba80ba2ffba096cc533"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Features/Documents/Templates.cs",
+      "sha256": "ab857d97c1412629163cb380d5db9542dd8717d4865dce2d06ead7d43d512aa4"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/GlobalUsings.Authentication.cs",
+      "sha256": "b20e44b77b628c333fa7f4d425c3ab85b920006197f1523a2b654baa12922485"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Program.cs",
+      "sha256": "21a8af17ce7eb67ad551637d7d837b80610c88fe4dcbc3b2dc50bc52ab5d2d14"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/Properties/launchSettings.json",
+      "sha256": "2651f91e878163e6d4f2c5e023d1b8ab4415f3eac096801c32cfe2fb689ac194"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/TecNM.Research.csproj",
+      "sha256": "b22e5777a020716273e3880c7813dbbe5d0162baf4f8ede49a7ba4251132d181"
+    },
+    {
+      "path": "TecNM_Research_Backend_v1/appsettings.json",
+      "sha256": "4fb2203bea2b875a3c97a2e4bb63ed7f3d349c1cb7c6584cb062f00eeb9eb131"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/.gitignore",
+      "sha256": "5db7eed64ae9b0e6941c096746fdc9549109422a830b5f19e73aa67f915bbe1c"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/AGENTS.md",
+      "sha256": "9c6364fcde9adb5ef8d345be7c210d37d2c6a436d444e2417eab5c5eb4f1034e"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/package-lock.json",
+      "sha256": "0bbcb8e88ab2a0cfb1de95b023ade8fbae8db3602bfd045857c1fb7bad2edf57"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/package.json",
+      "sha256": "809c9fdbe2fa0da52dcb6c4d63ab7e1136e98debfe556e5aa2f0deb45f66518e"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/assets/css/main.css",
+      "sha256": "0ff30e4417bfb754196f771aa9de59afe5de0ff9f1b07460b2f9fc706696926a"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/components/layout/AppHeader.vue",
+      "sha256": "8e66e61ab324790df1e709e2497b440a23dabd109744894927d2e0aaffb942b6"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/components/layout/AppLayout.vue",
+      "sha256": "0b85db12248300e1111a50a3ef5a6c5ddfa943c865ab38e69b67e45845be4846"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/router/index.js",
+      "sha256": "c9d21a42c08bbd3bd690b6b549d8c3c44405e53872cd1e88442c92a91676bb1a"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/services/api.js",
+      "sha256": "14359ea60855e20fbf5e17d923016285dab7a8520372b06a43e888f58bff72a2"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/stores/auth.js",
+      "sha256": "17a8afe326397b819be68c56618a5f3f93a6a5dc0d1f3e3bdec1e58e24fbd709"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/views/auth/AccessView.vue",
+      "sha256": "56bccbebab629cd08d408119115dba11f189b41c44a15e83cc8a218b5dc4ab5e"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/views/auth/NotFoundView.vue",
+      "sha256": "d6fd689e752025d1efc78c3c4a3e8f73da8568f85dd94d9897cb1cfd58ac195e"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/views/auth/ResearchHomeView.vue",
+      "sha256": "448d84df8d109757e8d74dc157c8df23d02ad3b234bd92ce3db945b4226b4210"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/src/views/auth/TemplateListView.vue",
+      "sha256": "0c9c956c08e3c8ceeaa7ed75724b58df84881684fef068c7f39168c3eceb59bd"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/tests/session.test.js",
+      "sha256": "0c8e26021d7bf8b8fd78398d3b5e4a747212d161d69167dca6a739b2ab2d329e"
+    },
+    {
+      "path": "TecNM_Research_Frontend_v1/vite.config.js",
+      "sha256": "fa52c7ad4a94ffb797eed1222b00368569252a6be24daaff372b431ca90fb7e9"
+    },
+    {
+      "path": "scripts/research/test-auth.sh",
+      "sha256": "1ac2849da3112122a830a95134cd0dae8d6469a09aa067a348e0892f1b687856"
+    }
+  ]
+}

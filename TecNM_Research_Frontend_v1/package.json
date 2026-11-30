@@ -1,5 +1,5 @@
 {
-  "name": "rtecnm-v2-client",
+  "name": "tecnm-research-client",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "pnpm --dir ../RTecNM_V2_Frontend.Tests test",
-    "test:watch": "pnpm --dir ../RTecNM_V2_Frontend.Tests test:watch"
+    "test": "node --test tests/*.test.js"
   },
   "dependencies": {
     "axios": "^1.19.0",

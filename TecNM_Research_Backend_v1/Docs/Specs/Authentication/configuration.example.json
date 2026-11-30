@@ -1,0 +1,30 @@
+{
+  "LoginControl": {
+    "Enabled": true,
+    "PortalUrl": "https://acceso.example.invalid/",
+    "AuthorizeUrl": "https://acceso.example.invalid/api/modules/authorize",
+    "ExchangeUrl": "https://acceso.example.invalid/api/modules/exchange",
+    "ModuleId": "22222222-2222-4222-8222-222222222222",
+    "ExchangeTimeoutSeconds": 10,
+    "MaxResponseBytes": 65536
+  },
+  "ResearchAccess": {
+    "PublicOrigin": "https://investigacion.example.invalid",
+    "CallbackPath": "/api/v1/session/logincontrol",
+    "DefaultReturnPath": "/dashboard",
+    "CorrelationLifetimeSeconds": 120,
+    "ReturnPathLifetimeMinutes": 10,
+    "LocalSessionAbsoluteMinutes": 60,
+    "LocalSessionIdleMinutes": 30,
+    "ActivityWriteIntervalSeconds": 60,
+    "IdentityProvider": "tecnm-logincontrol",
+    "ProvisionUsers": true,
+    "AssignRolesOnProvision": false
+  },
+  "AuthenticationRetention": {
+    "CleanupIntervalMinutes": 15,
+    "UnreferencedAttemptRetentionHours": 24,
+    "ClosedSessionRetentionDays": 30,
+    "SecurityEventRetentionDays": 90
+  }
+}

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.ComponentModel.DataAnnotations;
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +10,7 @@ using TecNM.Research.Entities;
 namespace TecNM.Research.Features.Calls;
 
 [ApiController]
+[Authorize(Policy = ResearchPolicies.Administrator)]
 [Route("api/v1/calls")]
 public class CallsController(ICallsService service) : ControllerBase
 {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Linq.Expressions;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
@@ -10,12 +11,15 @@ using DocumentEntity = TecNM.Research.Entities.Documents;
 namespace TecNM.Research.Features.Documents;
 
 [ApiController]
+[Authorize(Policy = ResearchPolicies.Member)]
 [Route("api/v1/documents")]
 public class DocumentsController(DocumentsService service) : ControllerBase
 {
     [HttpGet] public async Task<IActionResult> List([FromQuery] DocumentsQuery query, CancellationToken ct) => Ok(await service.ListAsync(query, ct));
     [HttpGet("{id:long:min(1)}")] public async Task<IActionResult> Get(long id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
+    [Authorize(Policy = ResearchPolicies.Administrator)]
     [HttpGet("{id:long:min(1)}/references")] public async Task<IActionResult> References(long id, CancellationToken ct) => Ok(await service.ReferencesAsync(id, ct));
+    [Authorize(Policy = ResearchPolicies.Upload)]
     [HttpPost, Consumes("multipart/form-data")]
     [RequestSizeLimit(32L * 1024 * 1024)]
     public async Task<IActionResult> Upload([FromForm] DocumentUploadRequest request, CancellationToken ct)
@@ -28,13 +32,14 @@ public class DocumentsController(DocumentsService service) : ControllerBase
     {
         var file = await service.DownloadAsync(id, ct);
         Response.Headers["X-Content-Type-Options"] = "nosniff";
+        Response.Headers.CacheControl = "private, no-store";
         return File(file.Stream, file.MediaType, file.Name);
     }
     // Contrato explícito: el trigger preserve_history prohíbe UPDATE y DELETE en files.documents.
     [HttpPut("{id:long:min(1)}")]
-    public IActionResult Update(long id) => Problem(statusCode: 409, title: "El documento es inmutable. Carga otro archivo y vincúlalo como nueva versión desde su proceso propietario.");
+    public async Task<IActionResult> Update(long id, CancellationToken ct) { await service.GetAsync(id, ct); return Problem(statusCode: 409, title: "El documento es inmutable. Carga otro archivo y vincúlalo como nueva versión desde su proceso propietario."); }
     [HttpDelete("{id:long:min(1)}")]
-    public IActionResult Delete(long id) => Problem(statusCode: 409, title: "El documento es histórico y no se elimina. Gestiona su relación con el proyecto, trámite o evidencia.");
+    public async Task<IActionResult> Delete(long id, CancellationToken ct) { await service.GetAsync(id, ct); return Problem(statusCode: 409, title: "El documento es histórico y no se elimina. Gestiona su relación con el proyecto, trámite o evidencia."); }
 }
 public class DocumentUploadRequest
 {
@@ -48,23 +53,28 @@ public record DocumentResponse(long Id, long DocumentTypeId, string DocumentType
 public record DownloadFile(FileStream Stream, string Name, string MediaType);
 public record DocumentReferences(long Id, int Projects, int Applications, int Budgets, int Expenses, int Funding, int Outputs, int ObjectivesHistory, int MilestonesHistory, int ActivitiesHistory, int AcademicHistory, int AcademicSubmissions);
 
-public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage)
+public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage, ResearchAccessProfile access)
 {
     private IQueryable<DocumentEntity> Read() => db.Documents.AsNoTracking().Where(d => d.DeletedAt == null).OrderByDescending(d => d.Id);
+    private async Task<IQueryable<DocumentEntity>> AuthorizedReadAsync(CancellationToken ct)
+    {
+        var profile = await access.GetAsync(ct);
+        return profile.Administrator ? Read() : Read().Where(d => d.UploadedBy == actor.Id);
+    }
     private static readonly Expression<Func<DocumentEntity, DocumentResponse>> Projection = d => new DocumentResponse(d.Id, d.DocumentTypeId, d.DocumentType.Name, d.OriginalFileName, d.MediaType, d.SizeBytes, d.Sha256, d.UploadedBy, d.UploadedByNavigation.GivenName + " " + d.UploadedByNavigation.FamilyName, d.UploadedAt, d.IsActive, d.IsVisible, d.DisplayOrder, d.Notes);
     public async Task<PageResponse<DocumentResponse>> ListAsync(DocumentsQuery query, CancellationToken ct)
     {
-        var q = Read();
+        var q = await AuthorizedReadAsync(ct);
         if (query.DocumentTypeId.HasValue) q = q.Where(d => d.DocumentTypeId == query.DocumentTypeId.Value);
         if (!string.IsNullOrWhiteSpace(query.Search)) { var term = query.Search.Trim().ToLowerInvariant(); q = q.Where(d => d.OriginalFileName.ToLower().Contains(term) || d.DocumentType.Name.ToLower().Contains(term)); }
         return await q.ToPageAsync(query, Projection, ct);
     }
-    public async Task<DocumentResponse> GetAsync(long id, CancellationToken ct) => await Read().Where(d => d.Id == id).Select(Projection).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Documento no encontrado.");
+    public async Task<DocumentResponse> GetAsync(long id, CancellationToken ct) => await (await AuthorizedReadAsync(ct)).Where(d => d.Id == id).Select(Projection).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Documento no encontrado.");
     public async Task<DocumentResponse> UploadAsync(DocumentUploadRequest request, CancellationToken ct)
     {
         Paging.Validate(request);
-        var userId = actor.Id ?? throw new ApiFault(503, "Configura Development:ActorUserId para probar cargas sin login.");
-        if (!await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.DeletedAt == null, ct)) throw new ApiFault(400, "El responsable de desarrollo debe corresponder a un usuario activo existente.");
+        var userId = actor.Id ?? throw new ApiFault(401, "Se requiere sesión de Investigación.");
+        if (!await db.Users.AnyAsync(u => u.Id == userId && u.IsActive && u.DeletedAt == null, ct)) throw new ApiFault(400, "La cuenta de Investigación no está habilitada.");
         if (!await db.CDocumentTypes.AnyAsync(t => t.Id == request.DocumentTypeId && t.IsActive && t.DeletedAt == null, ct)) throw new ApiFault(400, "El tipo de documento debe existir y estar activo.");
         var file = await storage.SaveAsync(request.File, ct);
         var d = new DocumentEntity { DocumentTypeId = request.DocumentTypeId, OriginalFileName = file.OriginalName, StorageKey = file.Key, MediaType = file.MediaType, SizeBytes = file.Size, Sha256 = file.Sha256, UploadedBy = userId, UploadedAt = DateTime.UtcNow, IsActive = true, IsVisible = true, DisplayOrder = request.DisplayOrder, Notes = RecordActions.Clean(request.Notes) };
@@ -76,7 +86,7 @@ public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileSt
     }
     public async Task<DownloadFile> DownloadAsync(long id, CancellationToken ct)
     {
-        var d = await db.Documents.AsNoTracking().SingleOrDefaultAsync(d => d.Id == id && d.DeletedAt == null, ct) ?? throw new ApiFault(404, "Documento no encontrado.");
+        var d = await (await AuthorizedReadAsync(ct)).SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new ApiFault(404, "Documento no encontrado.");
         return new(storage.Open(d.StorageKey), d.OriginalFileName, d.MediaType);
     }
     public async Task<DocumentReferences> ReferencesAsync(long id, CancellationToken ct)

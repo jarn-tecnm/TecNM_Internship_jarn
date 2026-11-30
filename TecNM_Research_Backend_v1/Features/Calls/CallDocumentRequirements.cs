@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System.Linq.Expressions;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +10,7 @@ using TecNM.Research.Entities;
 namespace TecNM.Research.Features.Calls;
 
 [ApiController]
+[Authorize(Policy = ResearchPolicies.Administrator)]
 [Route("api/v1/calls/{callId:long:min(1)}/document-requirements")]
 public class CallDocumentRequirementsController(CallDocumentRequirementsService service) : ControllerBase
 {

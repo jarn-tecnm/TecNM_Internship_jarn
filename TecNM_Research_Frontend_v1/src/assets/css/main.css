@@ -4788,3 +4788,11 @@ textarea.tecnm-form-control,
 
 
 
+
+/* Acceso institucional de Investigación; comparte los tokens existentes. */
+.research-access { padding: 2rem; max-width: 72rem; margin: 2rem auto; }
+.research-access h1 { margin-bottom: 1rem; }
+.research-access p { margin-block: 1rem; }
+.research-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.research-navigation { display: flex; gap: 1.5rem; padding: 1rem 2rem; background: var(--tecnm-surface-white); }
+.research-session-note { color: var(--tecnm-blue-dark); font-size: .875rem; }

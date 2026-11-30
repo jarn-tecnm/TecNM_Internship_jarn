@@ -1,0 +1,1 @@
+<template><section class="tecnm-card research-access"><h1>Página no disponible</h1><p>Esta sección no está disponible en Investigación.</p><router-link to="/dashboard">Volver al inicio</router-link></section></template>

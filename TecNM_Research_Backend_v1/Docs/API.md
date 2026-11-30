@@ -100,3 +100,23 @@ No hay uploadedBy, sha256, storageKey o ruta física en el contrato de carga. Lo
 | GET | /document-templates/{id}/download | Archivo adjunto de la versión solicitada. |
 
 La familia puede tener varios tipos de documento asociados según el modelo existente. Cambiar su vigente actualiza todos los tipos que seguían esa familia. El documento cargado conserva su tipo, no una FK a la plantilla; esta última se usa como formato de referencia vigente, no como copia del archivo recibido.
+
+
+## Autenticación institucional de Research
+
+Todas las APIs de negocio requieren cookie ResearchSession validada. No aceptan tokens de Residencias, contraseñas o API keys del navegador. Referencia completa: [specs de autenticación](Specs/Authentication/README.md) y [configuración](AuthenticationSetup.md).
+
+| Método/ruta bajo /api/v1 | Acceso y resultado |
+| --- | --- |
+| GET /session/start?returnUrl=... | Navegación al portal; conserva destino interno validado. |
+| GET /session/logincontrol | Receptor original de ticket o code/state; navegación, no JSON. |
+| GET /session/me | Identidad, roles/permisos exactos y vencimientos locales; 401 sin sesión. |
+| GET /session/csrf | Token antiforgery del navegador; no credencial de usuario. |
+| POST /session/logout | Revoca sesión Research actual; 204 idempotente con CSRF/Origin válidos. |
+| POST /session/logout-all | Revoca sesiones Research del actor; no afecta otros módulos. |
+
+POST/PUT/PATCH/DELETE requieren Origin público exacto y X-CSRF-TOKEN, incluido multipart. Cookies Secure/HttpOnly; HTTPS obligatorio. 401 significa sesión ausente/vencida, 403 permiso/CSRF y 503 dependencia no disponible. Errores JSON incluyen code y traceId.
+
+Calls, requisitos, catálogos existentes y plantillas de gestión requieren rol local administrator activo. Documents requiere un rol local activo, filtra autor salvo administrator, y no revela/descarga archivos ajenos (404). References es administrativo. Upload exige administrator o projects.edit con perfil investigador activo; el actor se obtiene del servidor. No se agregaron CRUDs de catálogos.
+
+El acceso central habilita el ingreso al módulo, no las operaciones de negocio. Cuentas nuevas quedan sin roles. Cerrar LoginControl o retirar la asignación central no revoca sesiones locales ya creadas en este contrato.

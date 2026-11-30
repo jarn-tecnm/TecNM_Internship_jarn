@@ -16,10 +16,15 @@ public sealed class ApiFaultHandler(IProblemDetailsService problems) : IExceptio
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception error, CancellationToken ct)
     {
         var fault = error as ApiFault;
-        var pg = error as PostgresException ?? error.InnerException as PostgresException;
+        var pg = DatabaseErrors.Postgres(error);
         if (pg is not null && pg.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) fault = new ApiFault(409, "El registro está duplicado o tiene referencias incompatibles. Actualiza los datos e inténtalo nuevamente.");
         if (pg?.SqlState == PostgresErrorCodes.CheckViolation) fault = new ApiFault(400, "Los datos no cumplen las restricciones de la base de datos.");
         if (pg?.SqlState == PostgresErrorCodes.RaiseException) fault = new ApiFault(409, "La operación contradice una regla de historial o versionado de la base de datos.");
+        if (fault is null && DatabaseErrors.IsDatabase(error))
+        {
+            await Features.Authentication.SecurityProblems.WriteAsync(context, 503, "session_store_unavailable", ct);
+            return true;
+        }
         if (fault is null) return false;
         context.Response.StatusCode = fault.Status;
         return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = context, ProblemDetails = new ProblemDetails { Status = fault.Status, Title = fault.Message } });
@@ -132,9 +137,3 @@ public static class RecordActions
 }
 
 public interface ICurrentActor { long? Id { get; } }
-
-// Adaptador temporal: nunca se obtiene el responsable desde el cuerpo o un encabezado del cliente.
-public sealed class DevelopmentActor(IWebHostEnvironment environment, IConfiguration configuration) : ICurrentActor
-{
-    public long? Id => environment.IsDevelopment() ? configuration.GetValue<long?>("Development:ActorUserId") : null;
-}
