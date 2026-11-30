@@ -105,3 +105,6 @@ La prueba con el portal institucional real exige credenciales, registro del mód
 ### Probar con el correo de un usuario existente
 
 Además de las variables del administrador de arranque, configura `ResearchTestLogin__EnableUserAccounts=true` en la terminal del backend y reinicia el proceso en Development con LoginControl apagado. Usa `https://localhost` para entrar desde el mismo equipo. El formulario de pruebas admite el correo de una cuenta activa con un rol no administrador y la contraseña `Temporal-2026`. Para otro usuario, cierra primero la sesión actual o abre una ventana privada. En Gestión → Usuarios el administrador puede crear cuentas, editar perfiles y roles delegables, restablecer el acceso de pruebas y activar o desactivar. Esta función usa las tablas vigentes de usuarios, roles y sesiones.
+
+
+Si el ingreso devuelve `401 invalid_credentials`, abre Gestión → Usuarios con la cuenta administradora y consulta **Acceso de pruebas** en la ficha. Esta comprobación administrativa distingue una cuenta inactiva, un correo duplicado y un correo inválido. Si el acceso está habilitado, abre `/auth/login` en una sesión separada y usa el correo guardado y `Temporal-2026`, sin punto final. Un rol sin acceso a Gestión puede entrar por Inicio.

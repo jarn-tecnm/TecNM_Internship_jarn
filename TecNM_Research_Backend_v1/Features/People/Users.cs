@@ -48,7 +48,15 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> Get(long id, CancellationToken ct)
     {
         await RequireOwnProfile(id, ct);
-        return await Detail(Db.Users, id, DirectoryEntry, ct);
+        var user = await Db.Users.AsNoTracking().Where(u => u.Id == id && u.DeletedAt == null)
+            .Select(DirectoryEntry).SingleOrDefaultAsync(ct)
+            ?? throw new ApiFault(404, "Usuario no disponible.");
+        if (!TemporaryAccounts || !await IsAdministrator(ct)) return Ok(user);
+
+        var diagnosis = user.Roles.Any(role => role.Code == "administrator")
+            ? "Cuenta reservada. Usa las credenciales del administrador de pruebas."
+            : await TestLoginBlockerAsync(user.Id, user.Email, user.IsActive, ct);
+        return Ok(user with { TestLoginDetail = diagnosis ?? "Habilitado. Ingresa con el correo de esta ficha y la contraseña temporal." });
     }
 
     [HttpPost("users")]
@@ -122,7 +130,9 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         if (!TemporaryAccounts) throw new ApiFault(403, "El restablecimiento está disponible en las pruebas de usuarios.");
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         await DevelopmentLoginSettings.LockAccountsAsync(Db, ct);
-        await EditableUserAsync(id, ct);
+        var user = await EditableUserAsync(id, ct);
+        var blocker = await TestLoginBlockerAsync(id, user.Email, user.IsActive, ct);
+        if (blocker is not null) throw new ApiFault(409, blocker);
         await RevokeSessionsAsync(id, "password_reset", true, ct);
         Audit<Users>("reset_password", id, null);
         await Db.SaveChangesAsync(ct);
@@ -142,13 +152,27 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         return user;
     }
 
+    private async Task<string?> TestLoginBlockerAsync(long id, string input, bool active, CancellationToken ct)
+    {
+        if (!active) return "Cuenta inactiva. Actívala para usar el acceso de pruebas.";
+        if (!new EmailAddressAttribute().IsValid(input.Trim()))
+            return "El correo de esta ficha no es válido. Corrígelo antes de ingresar.";
+        return await EmailInUseAsync(input.Trim().ToLowerInvariant(), id, ct)
+            ? "El correo aparece en más de una cuenta. Asigna un correo único para ingresar."
+            : null;
+    }
+
     private async Task<string> UniqueEmailAsync(string input, long? id, CancellationToken ct)
     {
         var email = input.Trim().ToLowerInvariant();
-        if (await Db.Users.AnyAsync(u => (id == null || u.Id != id) && u.DeletedAt == null && u.Email.ToLower() == email, ct))
+        if (await EmailInUseAsync(email, id, ct))
             throw new ApiFault(409, "Ya existe un usuario con ese correo.");
         return email;
     }
+
+    private Task<bool> EmailInUseAsync(string email, long? id, CancellationToken ct) =>
+        Db.Users.AnyAsync(u => (id == null || u.Id != id) && u.DeletedAt == null &&
+            u.Email.Trim().ToLower() == email, ct);
 
     private async Task<long[]> ValidateRolesAsync(long[]? input, CancellationToken ct)
     {
@@ -259,7 +283,11 @@ public sealed class AssignRoleRequest
 
 
 public sealed record UserDirectoryRole(long Id, string Code, string Name);
-public sealed record UserDirectoryEntry(long Id, string GivenName, string FamilyName, string Email, bool IsActive, UserDirectoryRole[] Roles);
+public sealed record UserDirectoryEntry(long Id, string GivenName, string FamilyName, string Email, bool IsActive, UserDirectoryRole[] Roles)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? TestLoginDetail { get; init; }
+}
 public sealed record UserActiveRequest([Required] bool? IsActive);
 public sealed record ManageUserRequest(
     [Required, EmailAddress, StringLength(320)] string Email,

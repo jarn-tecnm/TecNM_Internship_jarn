@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { allows } from '@/features/research/shared/resources'
 import apiClient from '@/services/api'
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
 const busy = ref(false), message = ref('')
@@ -41,7 +42,8 @@ function returnPath() {
   if (typeof redirect !== 'string' || !redirect.startsWith('/') || redirect.startsWith('//') || redirect.includes('\\'))
     return '/dashboard'
   const resolved = router.resolve(redirect)
-  return resolved.meta.requiresAuth && !['/auth/pending', '/forbidden'].includes(resolved.path)
+  return resolved.meta.requiresAuth && allows(auth, resolved.meta.researchAccess) &&
+    !['/auth/pending', '/forbidden'].includes(resolved.path)
     ? resolved.fullPath : '/dashboard'
 }
 
@@ -56,6 +58,7 @@ async function testLogin() {
   } catch (cause) {
     const status = cause.response?.status
     if (status === 401) message.value = 'Usuario o contraseña incorrectos.'
+    else if (cause.response?.data?.code === 'local_account_disabled') message.value = reasons.local_account_disabled
     else if (status === 429) message.value = 'Demasiados intentos. Inténtalo de nuevo en un minuto.'
     else if (cause.response?.data?.code === 'account_switch_required')
       message.value = 'Cierra la sesión actual antes de cambiar de cuenta.'

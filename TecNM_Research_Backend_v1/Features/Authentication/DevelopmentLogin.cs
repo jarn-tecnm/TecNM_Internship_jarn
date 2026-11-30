@@ -88,7 +88,7 @@ public sealed class DevelopmentLoginController(DevelopmentLoginSettings settings
         var correlation = Guid.NewGuid();
         var bootstrap = settings.Accepts(request.Username, request.Password);
         var temporary = settings.AllowsUserAccounts(HttpContext, central.Value)
-            && DevelopmentLoginSettings.AcceptsTemporaryPassword(request.Password);
+            && DevelopmentLoginSettings.AcceptsTemporaryPassword(request.Password.Trim());
         if (!bootstrap && !temporary) return await RejectAsync(correlation, ct);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -105,7 +105,7 @@ public sealed class DevelopmentLoginController(DevelopmentLoginSettings settings
         else
         {
             var email = request.Username.Trim().ToLowerInvariant();
-            var matches = await db.Users.Where(u => u.DeletedAt == null && u.Email.ToLower() == email).OrderBy(u => u.Id).Take(2).ToListAsync(ct);
+            var matches = await db.Users.Where(u => u.DeletedAt == null && u.Email.Trim().ToLower() == email).OrderBy(u => u.Id).Take(2).ToListAsync(ct);
             user = matches.Count == 1 ? matches[0] : null;
             if (user is null || (user.IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
                 user.ExternalSubject == DevelopmentLoginSettings.BootstrapSubject) || await IsAdministratorAsync(user.Id, ct))

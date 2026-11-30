@@ -97,7 +97,7 @@ const wordLabels = {
   sizeBytes: 'Tamaño en bytes', occurredAt: 'Fecha del evento', statusName: 'Estado', notes: 'Notas', academicProgramName: 'Programa académico', callTypeName: 'Tipo de convocatoria', applicationNumber: 'Número de postulación',
   changedByName: 'Registrado por', uploadedByName: 'Cargado por', projectResearcherId: 'Integrante responsable',
   researcherId: 'Investigador', studentId: 'Estudiante', academicGroupId: 'Cuerpo académico', researchLineId: 'Línea de investigación',
-  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', userName: 'Nombre', actorUserName: 'Actor', roles: 'Roles', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
+  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', testLoginDetail: 'Acceso de pruebas', userName: 'Nombre', actorUserName: 'Actor', roles: 'Roles', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
   organizationId: 'Organización', fundingSourceId: 'Fuente', currentDecisionStatusId: 'Estado de la resolución', committeeMemberId: 'Integrante del comité', producedOn: 'Fecha de producción',
   researcherName: 'Investigador', studentName: 'Estudiante', studentNumber: 'Matrícula', completionPercentage: 'Avance',
   assessment: 'Valoración', rationale: 'Fundamento', outcomeId: 'Resultado', abstract: 'Resumen',

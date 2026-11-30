@@ -20,7 +20,7 @@ const userFields = [
 export const resources = [
   { key: 'users', title: 'Usuarios', path: '/gestion/usuarios', api: '/users', idKey: 'userId', ...admin,
     columns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
-    detailColumns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
+    detailColumns: ['givenName', 'familyName', 'email', 'roles', 'isActive', 'testLoginDetail'],
     filters: [[...search, { private: true }]], record: true, create: true, edit: true, active: true, fields: userFields,
     createLabel: 'Agregar usuario', mayCreate: context => Boolean(context.userCapabilities?.temporaryAccounts),
     rowWritable: (row, context) => row.id != null && row.id !== context.auth.user?.id &&
