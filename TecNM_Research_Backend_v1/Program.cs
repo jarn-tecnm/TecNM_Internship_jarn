@@ -75,6 +75,11 @@ app.Use(async (context, next) =>
     }
     await next();
 });
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
@@ -93,6 +98,5 @@ app.MapGet("/api/health/ready", async (AppDbContext db, IDataProtectionProvider 
     catch { return Results.Json(new { status = "unavailable" }, statusCode: 503); }
 }).AllowAnonymous();
 app.MapControllers();
-if (app.Environment.IsDevelopment()) { app.UseSwagger(); app.UseSwaggerUI(); }
 app.Run();
 public partial class Program { }
