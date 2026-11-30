@@ -1,9 +1,10 @@
 # Especificaciones del frontend de Investigación
 
-Aplican a `TecNM_Research_Frontend_v1` y complementan los contratos REST de Investigación. Las rutas de interfaz, distribución de pantallas y mensajes de estos documentos son decisiones de diseño para la implementación. Los nombres de campos, permisos y reglas de negocio provienen de los contratos enlazados. Las decisiones institucionales abiertas se registran en [DECISIONES](../DECISIONES.md).
+Aplican a `TecNM_Research_Frontend_v1` y complementan los contratos REST de Investigación. Las rutas de interfaz, distribución de pantallas y mensajes de estos documentos son decisiones de diseño para la implementación. Los nombres de campos, permisos y reglas de negocio provienen de los contratos enlazados. Las decisiones institucionales abiertas se registran en [DECISIONES](../../../TecNM_Research_Backend_v1/Docs/Specs/DECISIONES.md).
 
 | Especificación | Alcance |
 |---|---|
+| [Autenticación](00-Autenticacion.md) | LoginControl, acceso de pruebas, sesión, CSRF y cierre |
 | [00. Comportamiento común](00-General.md) | Navegación, sesión, formularios, errores, selección y verificación |
 | [01. Usuarios y personas](01-Usuarios-personas.md) | Usuarios de referencia, asignación de roles, investigadores y estudiantes |
 | [02. Cuerpos académicos](02-Cuerpos-academicos.md) | Integrantes, periodos, liderazgo, consolidación y vinculación |
@@ -14,5 +15,6 @@ Aplican a `TecNM_Research_Frontend_v1` y complementan los contratos REST de Inve
 | [07. Comités y resoluciones](07-Comites-resoluciones.md) | Asignaciones, dictámenes y decisión académica |
 | [08. Finanzas y productos](08-Finanzas-productos.md) | Partidas, financiamiento, gastos, productos y autores |
 | [09. Consulta, reportes y auditoría](09-Consulta-reportes-auditoria.md) | Directorio público, descargas, exportaciones y visor de auditoría |
+| [10. Implementación y aceptación](10-Implementacion-y-aceptacion.md) | Orden de entregas, rutas REST, políticas y pruebas integradas |
 
-La [especificación de autenticación del frontend](../Authentication/06-frontend.spec.md) rige el acceso institucional, las rutas de sesión y sus estados. En la base revisada existen pantallas enrutadas de acceso, inicio y listado/descarga de plantillas. Cada módulo futuro incorpora sus vistas y criterios junto con la entrega de la API correspondiente, según el [plan](../PLAN-IMPLEMENTACION.md).
+La [especificación de autenticación del frontend](00-Autenticacion.md) rige el acceso institucional, las rutas de sesión y sus estados. En la base revisada existen pantallas enrutadas de acceso, inicio y listado/descarga de plantillas. Las demás pantallas se implementarán sobre la API publicada en `8b47038`. Para preparar cada módulo, usar la guía de arriba y el [plan](../../../TecNM_Research_Backend_v1/Docs/Specs/PLAN-IMPLEMENTACION.md).

@@ -1,6 +1,6 @@
 # Especificaciones de Investigación
 
-Esta carpeta reúne los contratos REST y las especificaciones de interfaz para Investigación. Los contratos de negocio se prepararon inicialmente el 13 de noviembre de 2026 a partir del backend y del SQL de referencia. Las pantallas y flujos se documentan en [Frontend](Frontend/README.md). Los cambios en estas especificaciones no implican que el código correspondiente esté disponible.
+Esta carpeta reúne los contratos REST de Investigación. Los contratos de negocio se prepararon inicialmente el 13 de noviembre de 2026 a partir del backend y del SQL de referencia. Las pantallas y flujos se documentan en [Frontend](../../../TecNM_Research_Frontend_v1/Docs/Specs/README.md). Los cambios en estas especificaciones no implican que el código correspondiente esté disponible.
 
 ## Cómo leer y ejecutar el trabajo después
 
@@ -23,7 +23,7 @@ Consultar [la verificación del backend](VERIFICACION.md#backend-de-research) pa
 | [11-Inicializacion-catalogos.md](11-Inicializacion-catalogos.md) | Valores observados y diseño del seed futuro, sin SQL ejecutable |
 | [12-Consulta-auditoria-despliegue.md](12-Consulta-auditoria-despliegue.md) | Consulta/descarga pública, exportación, auditoría y operación |
 | [13-Lecturas-para-interfaz.md](13-Lecturas-para-interfaz.md) | Propuestas de lecturas para selectores, perfil propio, bandejas y descargas de expedientes |
-| [Frontend/README.md](Frontend/README.md) | Rutas Vue, pantallas, acciones, permisos y aceptación de los módulos de negocio |
+| [Especificaciones del frontend](../../../TecNM_Research_Frontend_v1/Docs/Specs/README.md) | Rutas Vue, pantallas, acciones, permisos y aceptación de los módulos de negocio |
 | [Authentication/README.md](Authentication/README.md) | Contrato de LoginControl, sesión local y autenticación de Vue |
 | [90-Diccionario-esquema.md](90-Diccionario-esquema.md) | Columnas, tipos, nulabilidad, FK, checks y vistas del adjunto |
 | [DECISIONES.md](DECISIONES.md) | Propuestas y requisitos aún no confirmados, con efecto delimitado |

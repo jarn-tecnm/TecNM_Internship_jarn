@@ -1,6 +1,6 @@
 # Finanzas y productos
 
-Contrato: [10. Finanzas y productos](../10-Finanzas-productos.md).
+Contrato: [10. Finanzas y productos](../../../TecNM_Research_Backend_v1/Docs/Specs/10-Finanzas-productos.md).
 
 ## Finanzas del proyecto
 

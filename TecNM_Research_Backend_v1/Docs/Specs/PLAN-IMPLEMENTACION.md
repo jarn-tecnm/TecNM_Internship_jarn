@@ -1,6 +1,6 @@
 # Orden de implementación y dependencias
 
-Secuencia para completar los módulos de Investigación. En cada paso de negocio, implementar y comprobar la API antes de conectar la pantalla correspondiente de [Frontend](Frontend/README.md). El paso 13 valida el recorrido integral y el despliegue.
+Secuencia para completar los módulos de Investigación. En cada paso de negocio, implementar y comprobar la API antes de conectar la pantalla correspondiente de [Frontend](../../../TecNM_Research_Frontend_v1/Docs/Specs/README.md). El paso 13 valida el recorrido integral y el despliegue.
 
 | Orden | Entrega | Dependencias | Condición para darla por terminada |
 |---|---|---|---|

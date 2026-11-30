@@ -1,6 +1,6 @@
 # TecNM Research — frontend
 
-Vue 3 Composition API, Pinia, Router y Axios. Leer ../TecNM_Research_Backend_v1/Docs/Specs/Authentication/06-frontend.spec.md.
+Vue 3 Composition API, Pinia, Router y Axios. Leer [Docs/Specs/README.md](Docs/Specs/README.md), la especificación del módulo y la [guía de implementación](Docs/Specs/10-Implementacion-y-aceptacion.md).
 
 - Usar LoginControl para acceso institucional. Mostrar el formulario de pruebas solo cuando la API indique que está habilitado. Mantener credenciales y tokens fuera del almacenamiento del navegador.
 - Store en memoria, identidad y permisos exactos de /api/v1/session/me. Guards de UX; servidor aplica autorización.

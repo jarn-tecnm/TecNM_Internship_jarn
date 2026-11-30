@@ -1,6 +1,6 @@
-# AUTH-06 · Frontend Vue 3
+# Autenticación y sesión de Research
 
-Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza mediante LoginControl. En Development, el formulario de pruebas descrito en [Configuración de acceso](../../AuthenticationSetup.md#acceso-de-pruebas-sin-logincontrol) depende de las opciones devueltas por el backend. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
+Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza mediante LoginControl. En Development, el formulario de pruebas descrito en [Configuración de acceso](../../../TecNM_Research_Backend_v1/Docs/AuthenticationSetup.md#acceso-de-pruebas-sin-logincontrol) depende de las opciones devueltas por el backend. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
 
 ## Rutas
 
@@ -13,6 +13,13 @@ Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza median
 | /forbidden | Usuario autenticado sin permiso para la acción. |
 
 El callback pertenece al backend y Nginx debe enviarlo a `/api`, nunca resolverlo como fallback de SPA. La URL registrada no apunta a LoginView.vue.
+
+## Opciones de acceso y retorno
+
+- GET `/api/v1/session/options` devuelve `loginControlEnabled` y `testLoginEnabled`. Mostrar el botón institucional o el formulario de pruebas según el resultado. El formulario de pruebas recibe usuario y contraseña, envía POST `/api/v1/session/test-login` con CSRF y consulta `/session/me` tras el 204. Limpiar la contraseña al finalizar el intento.
+- Si no se pueden cargar las opciones, mostrar reintento. Si ambos modos están deshabilitados, informar que el inicio de sesión no está disponible.
+- En el ingreso institucional, la lista de retorno del servidor admite actualmente `/dashboard` y `/document-templates` como entradas principales. Para nuevas vistas, usar el destino de retorno que acepte el backend. Cuando la ruta no esté autorizada por esa lista, volver al inicio tras autenticar. Mantener la validación de destino interno y documentar cualquier ampliación con el backend.
+- `/session/me` devuelve `user` con roles y permisos, `session` con vencimientos y `accessStatus`. El texto del inicio debe distinguir el acceso de prueba cuando el origen pueda determinarse sin deducirlo de un rol.
 
 ## Store de sesión
 

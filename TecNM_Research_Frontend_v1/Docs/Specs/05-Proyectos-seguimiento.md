@@ -1,6 +1,6 @@
 # Proyectos, equipo y seguimiento
 
-Contratos: [06. Proyectos](../06-Proyectos.md) y [09. Seguimiento](../09-Plan-seguimiento.md).
+Contratos: [06. Proyectos](../../../TecNM_Research_Backend_v1/Docs/Specs/06-Proyectos.md) y [09. Seguimiento](../../../TecNM_Research_Backend_v1/Docs/Specs/09-Plan-seguimiento.md).
 
 | Pantalla Vue | Lecturas y acciones |
 |---|---|
@@ -14,7 +14,7 @@ Equipo: consultar y mantener investigadores, estudiantes, líneas y vínculos co
 
 ## Plan y seguimiento
 
-Usar GET `/projects/{id}/work-plan` cuando esté disponible según [09](../09-Plan-seguimiento.md), y cargar colecciones paginadas por padre: objetivos bajo proyecto, hitos bajo objetivo y actividades bajo hito. Mostrar título, fechas, estado y porcentaje devuelto cuando aplique. Para el estado actual de cada nivel usar el resumen o su ruta `current-status`; distinguir ausencia de historial de un estado registrado. Distinguir objetivo general y específicos. Implementar alta, edición, baja y restauración según el contrato de cada colección.
+Usar GET `/projects/{id}/work-plan` según [09](../../../TecNM_Research_Backend_v1/Docs/Specs/09-Plan-seguimiento.md), y cargar colecciones paginadas por padre: objetivos bajo proyecto, hitos bajo objetivo y actividades bajo hito. Mostrar título, fechas, estado y porcentaje devuelto cuando aplique. Para el estado actual de cada nivel usar el resumen o su ruta `current-status`; distinguir ausencia de historial de un estado registrado. Distinguir objetivo general y específicos. Implementar alta, edición, baja y restauración según el contrato de cada colección.
 
 En cada nivel con historial, presentar la colección `status-history` con fecha, actor, estado, avance y observaciones devueltos por la API. Registrar un cambio con POST de historial y mostrar el resultado confirmado. Adjuntar evidencias mediante las rutas de historial que define 09 y el contrato V. Mantener histórico de solo lectura. Las transiciones, el cierre y los porcentajes agregados dependen de D04/D05. La pantalla presenta los valores y transiciones que admita el servidor.
 

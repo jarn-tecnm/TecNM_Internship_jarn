@@ -2,7 +2,7 @@
 
 Fecha: 13 de noviembre de 2026. Versión del paquete: 1.0. Estado: contrato original incorporado al proyecto e implementado localmente; consultar [evidencia y límites](Verification.md).
 
-Destino de estos archivos: `TecNM_Research_Backend_v1/Docs/Specs/Authentication/`. Las specs de frontend aquí incluidas se aplican a `TecNM_Research_Frontend_v1`. Las specs describen el contrato; el código y la migración se encuentran en el proyecto. La aplicación no migra bases de datos al arrancar.
+Destino de estos archivos: `TecNM_Research_Backend_v1/Docs/Specs/Authentication/`. La especificación Vue de la tabla se mantiene en la documentación del frontend. Las specs describen el contrato; el código y la migración se encuentran en el proyecto. La aplicación no migra bases de datos al arrancar.
 
 ## Contrato elegido
 
@@ -18,7 +18,7 @@ Se conserva el flujo original del profesor: portal central → ticket → recept
 | [03-local-identity.spec.md](03-local-identity.spec.md) | Vinculación, aprovisionamiento y datos del usuario. |
 | [04-local-sessions.spec.md](04-local-sessions.spec.md) | Cookie local, endpoints, vencimiento y logout. |
 | [05-permissions-and-audit.spec.md](05-permissions-and-audit.spec.md) | Permisos, protección de APIs y actor de auditoría. |
-| [06-frontend.spec.md](06-frontend.spec.md) | Vue 3, estados, navegación y recuperación. |
+| [Autenticación del frontend](../../../../TecNM_Research_Frontend_v1/Docs/Specs/00-Autenticacion.md) | Vue 3, estados, navegación y recuperación. |
 | [07-persistence.spec.md](07-persistence.spec.md) | Modelo de solicitudes y sesiones; migración DB-first. |
 | [08-security-and-operations.spec.md](08-security-and-operations.spec.md) | Configuración, CSRF, despliegue y observabilidad. |
 | [09-acceptance-tests.spec.md](09-acceptance-tests.spec.md) | Pruebas funcionales, negativas y concurrentes. |

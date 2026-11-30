@@ -1,6 +1,6 @@
 # Consulta pública, reportes y auditoría
 
-Contrato: [12. Consulta, auditoría y operación](../12-Consulta-auditoria-despliegue.md).
+Contrato: [12. Consulta, auditoría y operación](../../../TecNM_Research_Backend_v1/Docs/Specs/12-Consulta-auditoria-despliegue.md).
 
 | Pantalla Vue | Lecturas y acciones |
 |---|---|

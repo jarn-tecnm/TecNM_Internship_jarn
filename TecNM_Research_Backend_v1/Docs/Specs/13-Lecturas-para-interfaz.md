@@ -1,6 +1,6 @@
 # Lecturas REST para la interfaz
 
-Contratos propuestos para cubrir dependencias de [Frontend](Frontend/README.md). Se entregan con su módulo. Usar el prefijo `/api/v1`, la [paginación común](00-General.md#contrato-http-común) y las reglas de acceso por recurso de cada contrato.
+Contratos propuestos para cubrir dependencias de [Frontend](../../../TecNM_Research_Frontend_v1/Docs/Specs/README.md). Se entregan con su módulo. Usar el prefijo `/api/v1`, la [paginación común](00-General.md#contrato-http-común) y las reglas de acceso por recurso de cada contrato.
 
 ## Perfil propio
 
