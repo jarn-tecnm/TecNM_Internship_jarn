@@ -14,7 +14,12 @@ public sealed class ResearchersResearchLinesController(AppDbContext db, ICurrent
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ResearchersResearchLines, ResearchersResearchLinesResponse>> ToResponse = row =>
-        new(row.Id, row.ResearcherId, row.ResearchLineId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ResearcherId, row.ResearchLineId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        {
+            ResearchLineName = row.ResearchLine == null ? null : row.ResearchLine.Name,
+            AcademicFieldName = row.ResearchLine == null || row.ResearchLine.AcademicField == null
+                ? null : row.ResearchLine.AcademicField.Name
+        };
 
     [HttpGet]
     public async Task<IActionResult> List(long researcherId, [FromQuery] ResearchersResearchLinesQuery query, CancellationToken ct)
@@ -22,7 +27,20 @@ public sealed class ResearchersResearchLinesController(AppDbContext db, ICurrent
         await RequireOwnProfile((await Find(Db.Researchers.AsNoTracking(), researcherId, ct)).UserId, ct);
         var rows = Records<ResearchersResearchLines>(query).Where(row => row.ResearcherId == researcherId);
         if (query.ResearchLineId is long researchLineId) rows = rows.Where(row => row.ResearchLineId == researchLineId);
-        return await Page(rows, query, row => new { row.Id, row.ResearcherId, row.ResearchLineId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        if (query.AcademicFieldId is long academicFieldId)
+            rows = rows.Where(row => row.ResearchLine.AcademicFieldId == academicFieldId);
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var pattern = $"%{query.Search.Trim()}%";
+            rows = rows.Where(row => EF.Functions.ILike(row.ResearchLine.Name, pattern) ||
+                EF.Functions.ILike(row.ResearchLine.Code, pattern) || EF.Functions.ILike(row.ResearchLine.AcademicField.Name, pattern));
+        }
+        return await Page(rows, query, row => new
+        {
+            row.Id, row.ResearcherId, row.ResearchLineId, row.IsActive, row.IsVisible, row.DisplayOrder,
+            row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy,
+            ResearchLineName = row.ResearchLine.Name, AcademicFieldName = row.ResearchLine.AcademicField.Name
+        }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -38,6 +56,9 @@ public sealed class ResearchersResearchLinesController(AppDbContext db, ICurrent
         await RequireOwnProfile((await Find(Db.Researchers.AsNoTracking(), researcherId, ct)).UserId, ct);
         if (!await Db.CResearchLines.AnyAsync(item => item.Id == request.ResearchLineId && item.IsActive && item.DeletedAt == null, ct))
             throw new ApiFault(400, "Línea de investigación no disponible.");
+        if (await Db.ResearchersResearchLines.AnyAsync(item => item.ResearcherId == researcherId &&
+            item.ResearchLineId == request.ResearchLineId && item.IsActive && item.DeletedAt == null, ct))
+            throw new ApiFault(409, "La línea ya está vinculada a este perfil.");
         var row = new ResearchersResearchLines { ResearcherId = researcherId, IsActive = true };
         request.Apply(row);
         await Insert(row, null, ct);
@@ -66,7 +87,11 @@ public sealed class ResearchersResearchLinesController(AppDbContext db, ICurrent
     }
 }
 
-public sealed record ResearchersResearchLinesResponse(long Id, long ResearcherId, long ResearchLineId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ResearchersResearchLinesResponse(long Id, long ResearcherId, long ResearchLineId, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? ResearchLineName { get; init; }
+    public string? AcademicFieldName { get; init; }
+}
 
 public sealed class ResearchersResearchLinesRequest : ResearchRecordRequest
 {
@@ -82,4 +107,5 @@ public sealed class ResearchersResearchLinesRequest : ResearchRecordRequest
 public sealed class ResearchersResearchLinesQuery : PageQuery
 {
     [Range(1, long.MaxValue)] public long? ResearchLineId { get; init; }
+    [Range(1, long.MaxValue)] public long? AcademicFieldId { get; init; }
 }

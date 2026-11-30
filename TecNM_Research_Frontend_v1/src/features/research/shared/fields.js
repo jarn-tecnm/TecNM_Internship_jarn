@@ -1,7 +1,7 @@
 export const boolChoices = { true: 'Sí', false: 'No' }
 
 const catalogs = new Set([
-  'organizations', 'academic-programs', 'research-lines', 'degree-levels', 'academic-group-levels',
+  'organizations', 'academic-programs', 'academic-fields', 'research-lines', 'degree-levels', 'academic-group-levels',
   'currencies', 'researcher-roles', 'project-statuses', 'objective-statuses', 'milestone-statuses',
   'activity-statuses', 'budget-categories', 'funding-sources', 'output-types', 'committee-roles',
   'review-statuses', 'review-outcomes', 'academic-authorization-statuses', 'roles',
@@ -57,6 +57,7 @@ export function formValues(fields, row = {}, groups = {}) {
 export function requestValues(fields, values, groups = {}) {
   const body = {}
   for (const [key, , type, opts = {}] of fields) {
+    if (opts.uiOnly) continue
     const value = values[key]
     if (type === 'group') body[key] = requestValues(groups[key], value, groups)
     else if (value === '' || value == null) {
@@ -79,6 +80,7 @@ const wordLabels = {
   id: 'Identificador', title: 'Título', name: 'Nombre', code: 'Código', label: 'Nombre', description: 'Descripción',
   referenceCode: 'Código de referencia', organizationName: 'Organización',
   givenName: 'Nombre', familyName: 'Apellidos', displayName: 'Nombre', email: 'Correo', institutionName: 'Institución',
+  academicFieldName: 'Campo académico', researchLineName: 'Línea de investigación',
   project: 'Proyecto', participants: 'Participantes', leadHistory: 'Historial de responsables', milestones: 'Hitos',
   activities: 'Actividades', researchLines: 'Líneas de investigación', academicGroups: 'Cuerpos académicos',
   generalRequirements: 'Requisitos generales', documentRequirements: 'Requisitos documentales', documents: 'Documentos',
@@ -173,7 +175,7 @@ export function formatValue(value, key) {
 
 export function optionLabel(row) {
   const name = [row.givenName, row.familyName].filter(Boolean).join(' ')
-  const title = row.label || row.displayName || row.userDisplayName || row.researcherName || row.userName ||
+  const title = row.researchLineName || row.organizationName || row.label || row.displayName || row.userDisplayName || row.researcherName || row.userName ||
     row.name || name || row.title || row.description || row.applicationNumber || row.referenceNumber ||
     row.studentNumber || row.orcid || row.originalFileName || row.subject
   const code = row.folio || row.referenceCode || row.studentNumber || row.applicationNumber || row.referenceNumber || row.code

@@ -6,7 +6,8 @@ const person = { manage: 'admin' }
 const adminSub = (key, title, path, api, options) => ({ key, title, api, path, ...admin, ...options })
 const researcherSection = (key, title, fields, columns, extra = {}) => ({
   key: 'researcher-' + key, title, path: '/investigadores/:researcherId/' + key, api: '/researchers/:researcherId/' + key,
-  parent: 'researchers', ...person, columns, fields, record: true, ...extra,
+  parent: 'researchers', manage: 'researcher-profile', columns, fields, record: true,
+  removeScope: access.administration, ...extra,
 })
 
 const userFields = [
@@ -42,10 +43,31 @@ export const resources = [
       { label: 'Formación', to: '/investigadores/:researcherId/degrees' },
       { label: 'Experiencia', to: '/investigadores/:researcherId/experiences' },
       { label: 'Líneas de investigación', to: '/investigadores/:researcherId/research-lines' }] },
-  researcherSection('organizations', 'Adscripciones', fields.ResearchersOrganizations, ['organizationName', 'employeeNumber', 'startsOn', 'endsOn'], { create: true, edit: true, remove: true, restore: true }),
-  researcherSection('degrees', 'Formación académica', fields.ResearchersDegrees, ['degreeTitle', 'institutionName', 'graduationYear'], { create: true, edit: true, remove: true, restore: true }),
-  researcherSection('experiences', 'Experiencia', fields.ResearchersExperiences, ['positionTitle', 'organizationName', 'startsOn', 'endsOn'], { create: true, edit: true, remove: true, restore: true }),
-  researcherSection('research-lines', 'Líneas de investigación', fields.ResearchersResearchLines, ['researchLineId', 'isActive'], { create: true, remove: true, restore: true }),
+  researcherSection('organizations', 'Adscripciones', fields.ResearchersOrganizations,
+    ['organizationName', 'employeeNumber', 'startsOn', 'endsOn', 'isActive'], {
+      create: true, edit: true, active: true, activeFromList: true, remove: true, restore: true,
+      createLabel: 'Agregar adscripción',
+    }),
+  researcherSection('degrees', 'Formación académica', fields.ResearchersDegrees,
+    ['degreeTitle', 'institutionName', 'graduationYear'], {
+      create: true, edit: true, remove: true, restore: true, createLabel: 'Agregar formación académica',
+    }),
+  researcherSection('experiences', 'Experiencia', fields.ResearchersExperiences,
+    ['positionTitle', 'organizationName', 'startsOn', 'endsOn'], {
+      create: true, edit: true, remove: true, restore: true, createLabel: 'Agregar experiencia',
+    }),
+  researcherSection('research-lines', 'Líneas de investigación', fields.ResearchersResearchLines,
+    ['researchLineName', 'academicFieldName', 'isActive'], {
+      filters: [search, reference('academicFieldId', 'Campo académico', 'academic-fields')],
+      create: true, remove: true, removeFromList: true, restore: true, removeScope: null,
+      createLabel: 'Vincular línea de investigación',
+      createFields: [
+        reference('academicFieldId', 'Campo académico', 'academic-fields', { uiOnly: true }),
+        ...fields.ResearchersResearchLines.map(([key, label, type, options]) => key === 'researchLineId'
+          ? [key, label, type, { ...options, dependsOn: 'academicFieldId' }]
+          : [key, label, type, options]),
+      ],
+    }),
   { key: 'students', title: 'Estudiantes', subtitle: 'Consulta de perfiles y datos académicos', path: '/estudiantes', api: '/students', idKey: 'studentId',
     listScope: access.administration, ...person, columns: ['studentNumber', 'academicProgramId', 'semester', 'isActive'],
     filters: [search, reference('academicProgramId', 'Programa académico', 'academic-programs'), ...adminFilter],

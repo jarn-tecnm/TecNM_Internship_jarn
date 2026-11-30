@@ -11,6 +11,13 @@ const props = defineProps({
 })
 const uid = useId()
 const inputId = key => uid + '-' + key
+function setReference(key, value) {
+  if (props.values[key] === value) return
+  props.values[key] = value
+  for (const [dependent, , , options] of props.fields) {
+    if (options?.dependsOn === key) props.values[dependent] = ''
+  }
+}
 const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
 </script>
 
@@ -24,7 +31,10 @@ const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
       <div v-else class="tecnm-form-group research-field" :class="{ 'research-field-full': type === 'textarea' }">
         <label class="tecnm-field-label" :for="inputId(key)">{{ label }}<span v-if="options.required" aria-hidden="true"> *</span></label>
         <RoleSelect v-if="type === 'roles'" :id="inputId(key)" v-model="values[key]" />
-        <ReferenceSelect v-else-if="type === 'select'" v-model="values[key]" :id="inputId(key)" :choices="options.choices"
+        <ReferenceSelect v-else-if="type === 'select'" :model-value="values[key]" @update:model-value="setReference(key, $event)"
+          :key="options.dependsOn ? values[options.dependsOn] : key"
+          :option-params="options.dependsOn && values[options.dependsOn] ? { [options.dependsOn]: values[options.dependsOn] } : undefined"
+          :id="inputId(key)" :choices="options.choices"
           :source="options.source" :context="context" :required="options.required" :invalid="Boolean(feedback(key))"
           :description="feedback(key) ? inputId(key) + '-feedback' : undefined" />
         <textarea class="tecnm-form-control" v-else-if="type === 'textarea'" v-model="values[key]" :id="inputId(key)" rows="3" :required="options.required"

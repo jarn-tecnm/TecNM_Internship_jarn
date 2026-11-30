@@ -42,6 +42,10 @@ export function projectParts(collection, label, path, options = {}) {
 
 export function canChange(config, context) {
   if (config.manage === 'admin') return context.admin
+  if (config.manage === 'researcher-profile') {
+    const ownId = context.profile?.researcherId
+    return context.admin || (ownId != null && String(ownId) === String(context.params.researcherId))
+  }
   if (config.manage === 'project') return context.projectWritable
   if (config.manage === 'submit') return context.projectLead && context.auth.hasPermission('projects.submit')
   if (config.manage === 'decision') return allows(context.auth, access.decision)

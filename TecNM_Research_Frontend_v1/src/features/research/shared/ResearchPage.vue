@@ -85,6 +85,7 @@ const filters = computed(() => props.config.restore && auth.isAdmin && !availabl
   ? [...availableFilters.value, includeDeleted] : availableFilters.value)
 const hasEditor = computed(() => Boolean(editor.value))
 const changeLifecycle = row => rowEditable(row) && (!props.config.adminLifecycle || auth.isAdmin)
+const canRemove = row => changeLifecycle(row) && allows(auth, props.config.removeScope)
 const activeFinanceMember = ref(false)
 const canCreate = computed(() => {
   if (!props.config.create) return false
@@ -128,7 +129,7 @@ async function readPages(path, params, signal, test) {
 async function loadContext(signal) {
   const options = []
   const projectId = route.params.projectId
-  if ((projectId || props.mode === 'create') && !props.config.public && !auth.isAdmin)
+  if ((projectId || props.mode === 'create' || props.config.manage === 'researcher-profile') && !props.config.public && !auth.isAdmin)
     options.push((async () => {
       const data = await read('/profiles/me', null, signal)
       if (!signal.aborted) profile.value = data
@@ -287,12 +288,12 @@ async function checkProjectDeletion(row) {
   if (deleted) await remove(row, true)
 }
 
-function toggleRecord(key, value) {
+function toggleRecord(key, value, row = record.value) {
   const active = key === 'active'
   const title = value ? (active ? 'Activar' : 'Mostrar') : (active ? 'Desactivar' : 'Ocultar')
   const data = active ? { isActive: value } : { isVisible: value }
-  void mutate('patch', fullApi.value + '/' + key, data, title,
-    'Se actualizará el estado de «' + optionLabel(record.value) + '».')
+  void mutate('patch', rowApi(row) + '/' + key, data, title,
+    'Se actualizará el estado de «' + optionLabel(row) + '».')
 }
 
 async function saved(result) {
@@ -348,7 +349,7 @@ const permittedDocumentTypes = computed(() => {
         <button v-if="rowEditable(record) && config.edit" class="tecnm-btn tecnm-btn-primary" type="button" @click="openEdit">Editar</button>
         <button v-if="!hasEditor && changeLifecycle(record) && config.active" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('active', !record.isActive)">{{ record.isActive ? 'Desactivar' : 'Activar' }}</button>
         <button v-if="!hasEditor && changeLifecycle(record) && config.visibility" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('visibility', !record.isVisible)">{{ record.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
-        <button v-if="!hasEditor && changeLifecycle(record) && config.remove" class="tecnm-btn tecnm-btn-danger" type="button" :disabled="running" @click="remove(record)">Dar de baja</button>
+        <button v-if="!hasEditor && canRemove(record) && config.remove" class="tecnm-btn tecnm-btn-danger" type="button" :disabled="running" @click="remove(record)">Dar de baja</button>
         <button v-for="action in actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
       </div>
     </header>
@@ -408,15 +409,18 @@ const permittedDocumentTypes = computed(() => {
 
     <ResearchTable v-if="mode === 'list' && config.api && !config.report" :path="fullApi" :columns="rowColumns"
       :filters="filters" :context="context" :row-link="config.record ? rowPath : undefined" :revision="revision" sync-query>
-      <template v-if="config.download || config.remove || config.restore || config.localDetails" #actions="{ row }">
+      <template v-if="config.download || config.remove || config.restore || config.localDetails || config.activeFromList" #actions="{ row }">
           <button v-if="config.localDetails" type="button" class="tecnm-btn tecnm-btn-secondary" @click="selected = row">Ver detalle</button>
           <DownloadButton v-if="config.download" :path="fill(config.download, { ...params, id: row.id })" :name="row.originalFileName" />
-          <button v-if="changeLifecycle(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-success"
+          <button v-if="config.activeFromList && changeLifecycle(row) && !row.deletedAt" type="button"
+            class="tecnm-btn tecnm-btn-sm" :class="row.isActive ? 'tecnm-btn-secondary' : 'tecnm-btn-success'"
+            :disabled="running" @click="toggleRecord('active', !row.isActive, row)">{{ row.isActive ? 'Desactivar' : 'Activar' }}</button>
+          <button v-if="canRemove(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-success"
             :disabled="running" @click="remove(row, true)">Restaurar</button>
           <button v-else-if="config.adminLifecycle && auth.isAdmin && route.query.includeDeleted === 'true' && row.isActive === false"
             type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="checkProjectDeletion(row)">Revisar baja</button>
-          <button v-else-if="rowEditable(row) && config.remove && !config.record" type="button" class="tecnm-btn tecnm-btn-danger"
-            :disabled="running" @click="remove(row)">Revocar</button>
+          <button v-else-if="canRemove(row) && config.remove && (config.removeFromList || !config.record)" type="button" class="tecnm-btn tecnm-btn-danger"
+            :disabled="running" @click="remove(row)">{{ config.removeFromList ? 'Dar de baja' : 'Revocar' }}</button>
       </template>
     </ResearchTable>
     <TemplateVersions v-if="config.templateVersions && mode === 'list'" />

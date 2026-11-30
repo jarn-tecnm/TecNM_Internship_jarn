@@ -1,6 +1,6 @@
 # Personas y perfiles académicos
 
-Estado: especificación propuesta para implementación; reglas extraídas del SQL se identifican expresamente. No certifica una funcionalidad ejecutada.
+Contrato del perfil académico y sus subcolecciones.
 
 ## Alcance y datos
 
@@ -15,7 +15,7 @@ Los campos exactos, nulabilidad, límites y referencias están en [90-Diccionari
 
 ## Permisos
 
-Propio perfil o administrator; projects.read no autoriza consultar email, matrícula o datos privados de todos los usuarios.
+El titular del perfil de investigador y administración pueden operar sus adscripciones, formación, experiencia y líneas. La API verifica el propietario y que cada registro pertenezca al investigador de la ruta. El permiso `projects.read` no concede acceso a expedientes personales ajenos.
 
 ## Contratos de recursos
 
@@ -65,6 +65,7 @@ Persistencia: `academic.researchers_organizations`.
 | GET | `/researchers/{researcherId}/organizations/{id}` | id y padre | 200 detalle |
 | POST | `/researchers/{researcherId}/organizations` | Create indicado abajo | 201 detalle y Location |
 | PUT | `/researchers/{researcherId}/organizations/{id}` | Update indicado abajo | 200 detalle |
+| PATCH | `/researchers/{researcherId}/organizations/{id}/active` | `{ "isActive": true }` o `{ "isActive": false }` | 204, actualiza el estado sin eliminar el registro |
 | DELETE | `/researchers/{researcherId}/organizations/{id}` | Sin cuerpo | 204, eliminación lógica si no tiene dependencias vigentes |
 | PATCH | `/researchers/{researcherId}/organizations/{id}/restore` | Sin cuerpo | 204, inactivo y oculto |
 
@@ -112,7 +113,7 @@ Persistencia: `academic.researchers_research_lines`.
 
 | Método | Ruta | Entrada | Respuesta correcta |
 |---|---|---|---|
-| GET | `/researchers/{researcherId}/research-lines` | Consulta paginada y filtros por sus FK | 200 PageResponse de resumen |
+| GET | `/researchers/{researcherId}/research-lines` | Consulta paginada con `academicFieldId`, `researchLineId` y `search` | 200 PageResponse de resumen |
 | GET | `/researchers/{researcherId}/research-lines/{id}` | id y padre | 200 detalle |
 | POST | `/researchers/{researcherId}/research-lines` | Create indicado abajo | 201 detalle y Location |
 | DELETE | `/researchers/{researcherId}/research-lines/{id}` | Sin cuerpo | 204, eliminación lógica si no tiene dependencias vigentes |
@@ -122,11 +123,13 @@ Create: `researchLineId`. Los identificadores de padre incluidos en la ruta se o
 
 Detalle interno: campos persistidos del recurso en camelCase, excepto secretos, rutas físicas, `storageKey` y snapshot crudo; incluye `id`, referencias, auditoría y estado. Resumen: `id`, nombre/título/descripción identificadora, FK y estado; excluye textos extensos, snapshot y notas. Las respuestas históricas conservan referencias a versiones originales.
 
+La búsqueda del listado acepta nombre o código de la línea, y nombre del campo académico. Para seleccionar una línea por vincular, se consultan `GET /reference-data/academic-fields/options` y `GET /reference-data/research-lines/options?academicFieldId={id}&search={texto}`. El campo y el texto son filtros opcionales combinables. La interfaz muestra los nombres del catálogo. Al guardar se envía `researchLineId`. Una línea activa vinculada devuelve 409 al intentar agregarla otra vez. Dar de baja quita la relación del listado habitual y conserva el historial. Una línea disponible puede volver a vincularse después de la baja.
+
 ## Reglas de negocio
 
 1. SQL: researchers y students referencian access.users; conservar la identidad externa en users, sin contraseñas locales. Un perfil de cada clase por usuario según índices del esquema.
-2. SQL: adscripciones N:M con periodos; endsOn no anterior a startsOn. No confundir organización de perfil con organización propietaria de proyecto.
-3. Propuesta: el propio investigador edita su CV; el estudiante edita su perfil; administración puede corregir ambos. userId es inmutable tras alta.
+2. Una adscripción conserva sus fechas e historial al desactivarse. Puede reactivarse si la organización sigue disponible y el investigador no tiene otra adscripción activa a ella. Repetir el mismo estado devuelve 204. La fecha de fin debe ser igual o posterior al inicio.
+3. El investigador puede agregar y corregir su formación académica y experiencia. Administración puede corregir ambos perfiles. `userId` es inmutable tras el alta.
 4. ORCID opcional y único; no crear perfiles nuevos para el mismo usuario al sincronizar. Respetar longitud 19 y validar formato antes de guardar.
 5. No eliminar perfil con participaciones o autorías vigentes; desactivar cuando corresponda. Referencias a catálogos existentes, sin endpoints para administrarlos.
 
@@ -141,5 +144,8 @@ Detalle interno: campos persistidos del recurso en camelCase, excepto secretos, 
 | 02-AC03 | Usar programa académico inexistente | 400, ningún estudiante creado |
 | 02-AC04 | Crear adscripción con fecha final anterior al inicio | 400 |
 | 02-AC05 | Intentar editar CV ajeno sin permiso | 403 |
+| 02-AC06 | Desactivar y reactivar una adscripción propia | 204 en ambos cambios. Se conserva el registro con las mismas fechas |
+| 02-AC07 | Agregar y corregir formación y experiencia propias | 201 al registrar y 200 al corregir |
+| 02-AC08 | Filtrar líneas por campo y nombre, vincular, dar de baja y volver a vincular | El selector combina ambos filtros. El listado refleja cada cambio |
 
-Para cada ruta anidada: un id de otro padre devuelve 404; usuario sin credenciales devuelve 401 en rutas privadas; actor autenticado sin permiso devuelve 403; entrada inválida devuelve 400; conflicto de integridad o transición devuelve 409. No debe existir escritura parcial después de un rechazo. Verificación manual por Swagger y consultas PostgreSQL; automatización pausada.
+Para cada ruta anidada: un id de otro padre devuelve 404; usuario sin credenciales devuelve 401 en rutas privadas; actor autenticado sin permiso devuelve 403; entrada inválida devuelve 400; conflicto de integridad o transición devuelve 409. No debe existir escritura parcial después de un rechazo. Verificar con PostgreSQL aislado y una sesión con rol investigador.

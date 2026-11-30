@@ -44,3 +44,12 @@ test('visible references use catalog labels and business folios instead of inter
   assert.equal(technicalId('student_number'), false)
   assert.equal(technicalId('organization_id'), true)
 })
+
+test('research line form keeps academic field as a filter and submits the selected line', () => {
+  const fields = [
+    ['academicFieldId', 'Campo académico', 'select', { numeric: true, uiOnly: true }],
+    ['researchLineId', 'Línea de investigación', 'select', { numeric: true }],
+  ]
+  assert.equal(referenceSource('academic-fields', {})?.path, '/reference-data/academic-fields/options')
+  assert.deepEqual(requestValues(fields, { academicFieldId: '5', researchLineId: '19' }), { researchLineId: 19 })
+})

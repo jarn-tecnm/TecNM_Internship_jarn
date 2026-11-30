@@ -5,7 +5,7 @@ import { errorMessage, isCanceled, read } from './researchApi'
 
 const props = defineProps({
   modelValue: [String, Number], id: String, source: String, context: Object,
-  choices: Object, required: Boolean, invalid: Boolean, description: String,
+  choices: Object, optionParams: Object, required: Boolean, invalid: Boolean, description: String,
 })
 const emit = defineEmits(['update:modelValue'])
 const source = computed(() => props.source ? referenceSource(props.source, props.context || {}) : null)
@@ -32,7 +32,7 @@ watch([source, term, page], async ([config, search, number], previous, onCleanup
   onCleanup(() => controller.abort())
   loading.value = true
   try {
-    const data = await read(config.path, { search: search || undefined, pageNumber: number, pageSize: 30, ...config.params }, controller.signal)
+    const data = await read(config.path, { search: search || undefined, pageNumber: number, pageSize: 30, ...config.params, ...props.optionParams }, controller.signal)
     if (controller.signal.aborted) return
     const items = (Array.isArray(data) ? data : data?.items || [])
       .filter(row => row.isActive !== false && !row.deletedAt && (!config.excludedCode || row.code !== config.excludedCode))

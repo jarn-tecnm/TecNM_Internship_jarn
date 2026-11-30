@@ -120,6 +120,84 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
         await Verify(await stranger.GetAsync($"/api/v1/submissions/{sid}/snapshot"), HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task ResearcherMaintainsOwnAcademicProfileAndFiltersLines()
+    {
+        app.Reset();
+        using var browser = app.Browser();
+        await Login(browser);
+        var inputs = await app.Database(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
+            var role = await db.CRoles.SingleAsync(r => r.Code == "researcher");
+            var researcher = new Researchers { UserId = user.Id, IsActive = true };
+            db.Researchers.Add(researcher);
+            db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            await db.SaveChangesAsync();
+            return new
+            {
+                researcher.Id,
+                OrganizationId = await db.COrganizations.Where(x => x.IsActive).Select(x => x.Id).FirstAsync(),
+                DegreeLevelId = await db.CDegreeLevels.Where(x => x.IsActive).Select(x => x.Id).FirstAsync(),
+                Line = await db.CResearchLines.Where(x => x.IsActive)
+                    .Select(x => new { x.Id, x.Code, x.AcademicFieldId, FieldName = x.AcademicField.Name }).FirstAsync()
+            };
+        });
+
+        var token = (await browser.GetFromJsonAsync<JsonElement>("/api/v1/session/csrf")).GetProperty("requestToken").GetString()!;
+        var root = $"/api/v1/researchers/{inputs.Id}";
+        var start = new DateOnly(2024, 1, 1);
+        var organization = await Create(browser, token, root + "/organizations", new { inputs.OrganizationId, StartsOn = start });
+        var organizationRoute = root + "/organizations/" + organization.GetProperty("id").GetInt64();
+        await Verify(await Send(browser, token, HttpMethod.Patch, organizationRoute + "/active", new { IsActive = false }), HttpStatusCode.NoContent);
+        var organizations = await browser.GetFromJsonAsync<JsonElement>(root + "/organizations");
+        Assert.False(organizations.GetProperty("items")[0].GetProperty("isActive").GetBoolean());
+        await Verify(await Send(browser, token, HttpMethod.Patch, organizationRoute + "/active", new { IsActive = true }), HttpStatusCode.NoContent);
+        var reactivated = await browser.GetFromJsonAsync<JsonElement>(organizationRoute);
+        Assert.True(reactivated.GetProperty("isActive").GetBoolean());
+        Assert.Equal("2024-01-01", reactivated.GetProperty("startsOn").GetString());
+
+        var degree = await Create(browser, token, root + "/degrees",
+            new { inputs.DegreeLevelId, DegreeTitle = "Maestría", InstitutionName = "TecNM" });
+        using var degreeUpdate = await Send(browser, token, HttpMethod.Put, root + "/degrees/" + degree.GetProperty("id").GetInt64(),
+            new { inputs.DegreeLevelId, DegreeTitle = "Maestría corregida", InstitutionName = "TecNM" });
+        await Verify(degreeUpdate, HttpStatusCode.OK);
+        Assert.Equal("Maestría corregida", (await degreeUpdate.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("degreeTitle").GetString());
+
+        var experience = await Create(browser, token, root + "/experiences",
+            new { OrganizationName = "TecNM", PositionTitle = "Docente", StartsOn = start });
+        using var experienceUpdate = await Send(browser, token, HttpMethod.Put, root + "/experiences/" + experience.GetProperty("id").GetInt64(),
+            new { OrganizationName = "TecNM", PositionTitle = "Docente de tiempo completo", StartsOn = start });
+        await Verify(experienceUpdate, HttpStatusCode.OK);
+        Assert.Equal("Docente de tiempo completo", (await experienceUpdate.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("positionTitle").GetString());
+
+        var options = $"/api/v1/reference-data/research-lines/options?search={Uri.EscapeDataString(inputs.Line.Code)}";
+        var matching = await browser.GetFromJsonAsync<JsonElement>(options + $"&academicFieldId={inputs.Line.AcademicFieldId}");
+        Assert.Contains(matching.GetProperty("items").EnumerateArray(), row => row.GetProperty("id").GetInt64() == inputs.Line.Id);
+        var otherField = await browser.GetFromJsonAsync<JsonElement>(options + $"&academicFieldId={long.MaxValue}");
+        Assert.Empty(otherField.GetProperty("items").EnumerateArray());
+
+        var lines = root + "/research-lines";
+        var body = new { ResearchLineId = inputs.Line.Id };
+        var association = await Create(browser, token, lines, body);
+        await Verify(await Send(browser, token, HttpMethod.Post, lines, body), HttpStatusCode.Conflict);
+        var filtered = await browser.GetFromJsonAsync<JsonElement>(lines +
+            $"?academicFieldId={inputs.Line.AcademicFieldId}&search={Uri.EscapeDataString(inputs.Line.FieldName)}");
+        Assert.Single(filtered.GetProperty("items").EnumerateArray());
+        var associationRoute = lines + "/" + association.GetProperty("id").GetInt64();
+        await Verify(await Send(browser, token, HttpMethod.Delete, associationRoute, new { }), HttpStatusCode.NoContent);
+        Assert.Empty((await browser.GetFromJsonAsync<JsonElement>(lines)).GetProperty("items").EnumerateArray());
+        await Create(browser, token, lines, body);
+
+        app.Reset();
+        using var stranger = app.Browser();
+        await Login(stranger);
+        var strangerToken = (await stranger.GetFromJsonAsync<JsonElement>("/api/v1/session/csrf")).GetProperty("requestToken").GetString()!;
+        await Verify(await Send(stranger, strangerToken, HttpMethod.Patch, organizationRoute + "/active", new { IsActive = false }),
+            HttpStatusCode.Forbidden);
+        await Verify(await Send(stranger, strangerToken, HttpMethod.Post, lines, body), HttpStatusCode.Forbidden);
+    }
+
     private static async Task Login(HttpClient browser)
     {
         var start = await browser.GetAsync("/api/v1/session/logincontrol?ticket=" + new string('1', 64));

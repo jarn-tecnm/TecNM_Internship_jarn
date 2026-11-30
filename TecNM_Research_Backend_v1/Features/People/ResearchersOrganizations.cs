@@ -14,7 +14,8 @@ public sealed class ResearchersOrganizationsController(AppDbContext db, ICurrent
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<ResearchersOrganizations, ResearchersOrganizationsResponse>> ToResponse = row =>
-        new(row.Id, row.ResearcherId, row.OrganizationId, row.EmployeeNumber, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes);
+        new(row.Id, row.ResearcherId, row.OrganizationId, row.EmployeeNumber, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
+        { OrganizationName = row.Organization == null ? null : row.Organization.Name };
 
     [HttpGet]
     public async Task<IActionResult> List(long researcherId, [FromQuery] ResearchersOrganizationsQuery query, CancellationToken ct)
@@ -27,7 +28,7 @@ public sealed class ResearchersOrganizationsController(AppDbContext db, ICurrent
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.EmployeeNumber ?? "", pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.ResearcherId, row.OrganizationId, row.EmployeeNumber, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy }, ct);
+        return await Page(rows, query, row => new { row.Id, row.ResearcherId, row.OrganizationId, row.EmployeeNumber, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, OrganizationName = row.Organization.Name }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]
@@ -64,6 +65,28 @@ public sealed class ResearchersOrganizationsController(AppDbContext db, ICurrent
         return Ok(ToResponse.Compile()(row));
     }
 
+    [HttpPatch("{id:long:min(1)}/active")]
+    public async Task<IActionResult> SetActive(long researcherId, long id, ActiveRequest request, CancellationToken ct)
+    {
+        await RequireOwnProfile((await Find(Db.Researchers.AsNoTracking(), researcherId, ct)).UserId, ct);
+        var row = await Find(Db.ResearchersOrganizations.Where(row => row.ResearcherId == researcherId), id, ct);
+        var active = request.IsActive!.Value;
+        if (row.IsActive == active) return NoContent();
+
+        if (active)
+        {
+            if (!await Db.COrganizations.AnyAsync(org => org.Id == row.OrganizationId && org.IsActive && org.DeletedAt == null, ct))
+                throw new ApiFault(400, "Organización no disponible.");
+            if (await Db.ResearchersOrganizations.AnyAsync(other => other.Id != id && other.ResearcherId == researcherId &&
+                other.OrganizationId == row.OrganizationId && other.IsActive && other.DeletedAt == null, ct))
+                throw new ApiFault(409, "Ya existe una adscripción activa a esta organización.");
+        }
+
+        RecordActions.SetActive(row, active, ActorId);
+        await Save(row, active ? "activate" : "deactivate", null, ct);
+        return NoContent();
+    }
+
     [HttpDelete("{id:long:min(1)}")]
     public async Task<IActionResult> Delete(long researcherId, long id, CancellationToken ct)
     {
@@ -86,7 +109,10 @@ public sealed class ResearchersOrganizationsController(AppDbContext db, ICurrent
     }
 }
 
-public sealed record ResearchersOrganizationsResponse(long Id, long ResearcherId, long OrganizationId, string? EmployeeNumber, DateOnly StartsOn, DateOnly? EndsOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes);
+public sealed record ResearchersOrganizationsResponse(long Id, long ResearcherId, long OrganizationId, string? EmployeeNumber, DateOnly StartsOn, DateOnly? EndsOn, bool IsActive, bool IsVisible, int DisplayOrder, DateTime CreatedAt, long? CreatedBy, DateTime UpdatedAt, long? UpdatedBy, DateTime? DeletedAt, long? DeletedBy, string? Notes)
+{
+    public string? OrganizationName { get; init; }
+}
 
 public sealed class ResearchersOrganizationsRequest : ResearchRecordRequest
 {

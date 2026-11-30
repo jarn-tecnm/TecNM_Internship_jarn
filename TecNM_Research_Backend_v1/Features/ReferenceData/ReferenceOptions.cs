@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
@@ -11,7 +12,7 @@ namespace TecNM.Research.Features.ReferenceData;
 public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessProfile access) : ControllerBase
 {
     [HttpGet("options")]
-    public async Task<IActionResult> Get(string catalog, [FromQuery] PageQuery query, CancellationToken ct)
+    public async Task<IActionResult> Get(string catalog, [FromQuery] ReferenceOptionsQuery query, CancellationToken ct)
     {
         var profile = await access.GetAsync(ct);
         if (profile.Roles.Length == 0 || query.IncludeDeleted || (catalog == "roles" && !profile.Administrator) ||
@@ -19,7 +20,7 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
                 !profile.Permissions.Contains("academic.authorize")))
             throw new ApiFault(403, "No tienes acceso a estas opciones.");
 
-        return await Options(Catalog(catalog, true, false), query, ct);
+        return await Options(Catalog(catalog, true, false, query.AcademicFieldId), query, ct);
     }
 
     [HttpGet("labels")]
@@ -52,12 +53,12 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
         return Ok(await options.OrderBy(x => x.Label).ThenBy(x => x.Id).ToPageAsync(query, ct));
     }
 
-    private IQueryable<ReferenceOption> Catalog(string catalog, bool activeOnly, bool publicOnly) => catalog switch
+    private IQueryable<ReferenceOption> Catalog(string catalog, bool activeOnly, bool publicOnly, long? academicFieldId = null) => catalog switch
         {
         "organizations" => db.COrganizations.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "academic-programs" => db.CAcademicPrograms.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "academic-fields" => db.CAcademicFields.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "research-lines" => db.CResearchLines.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
+        "research-lines" => db.CResearchLines.Where(x => (academicFieldId == null || x.AcademicFieldId == academicFieldId) && (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "degree-levels" => db.CDegreeLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "academic-group-levels" => db.CAcademicGroupLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "currencies" => db.CCurrencies.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
@@ -91,4 +92,9 @@ public sealed class ReferenceOption
     public long Id { get; init; }
     public required string Label { get; init; }
     public string? Code { get; init; }
+}
+
+public sealed class ReferenceOptionsQuery : PageQuery
+{
+    [Range(1, long.MaxValue)] public long? AcademicFieldId { get; init; }
 }
