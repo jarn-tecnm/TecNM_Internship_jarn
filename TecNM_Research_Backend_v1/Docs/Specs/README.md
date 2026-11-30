@@ -1,6 +1,6 @@
-# Especificaciones del backend de investigación
+# Especificaciones de Investigación
 
-Preparadas el 13/noviembre/2026 a partir del código actualizado de TecNM_Research_Backend_v1 y el SQL adjunto más reciente. Alcance: documentación para todos los módulos del backend, sin implementación de aplicación ni nuevas funcionalidades de administración de catálogos. Vue 3 se considera consumidor del contrato; no se crea frontend en esta fase.
+Esta carpeta reúne los contratos REST y las especificaciones de interfaz para Investigación. Los contratos de negocio se prepararon inicialmente el 13 de noviembre de 2026 a partir del backend y del SQL de referencia. Las pantallas y flujos se documentan en [Frontend](Frontend/README.md). Los cambios en estas especificaciones no implican que el código correspondiente esté disponible.
 
 ## Cómo leer y ejecutar el trabajo después
 
@@ -22,6 +22,9 @@ Comenzar por INVENTARIO, reglas generales y decisiones. Para implementar una ent
 | [10-Finanzas-productos.md](10-Finanzas-productos.md) | Presupuesto, fondos, gastos, productos y autoría |
 | [11-Inicializacion-catalogos.md](11-Inicializacion-catalogos.md) | Valores observados y diseño del seed futuro, sin SQL ejecutable |
 | [12-Consulta-auditoria-despliegue.md](12-Consulta-auditoria-despliegue.md) | Consulta/descarga pública, exportación, auditoría y operación |
+| [13-Lecturas-para-interfaz.md](13-Lecturas-para-interfaz.md) | Propuestas de lecturas para selectores, perfil propio, bandejas y descargas de expedientes |
+| [Frontend/README.md](Frontend/README.md) | Rutas Vue, pantallas, acciones, permisos y aceptación de los módulos de negocio |
+| [Authentication/README.md](Authentication/README.md) | Contrato de LoginControl, sesión local y autenticación de Vue |
 | [90-Diccionario-esquema.md](90-Diccionario-esquema.md) | Columnas, tipos, nulabilidad, FK, checks y vistas del adjunto |
 | [DECISIONES.md](DECISIONES.md) | Propuestas y requisitos aún no confirmados, con efecto delimitado |
 | [PLAN-IMPLEMENTACION.md](PLAN-IMPLEMENTACION.md) | Orden, dependencias y recorrido manual integral |
@@ -29,4 +32,4 @@ Comenzar por INVENTARIO, reglas generales y decisiones. Para implementar una ent
 
 AGENTS.md del proyecto fue reemplazado para reflejar investigación, Vue 3 y Vertical Slice sencillo. RTecNM_V2_Backend sigue siendo referencia de patrones, sin copiar sus requisitos de residencias.
 
-Los catálogos se inicializan; no se diseñan nuevos CRUD de ellos. Los CRUD existentes de tipos y plantillas quedan inventariados y no se eliminan. Las reglas propuestas están identificadas para revisión y no se presentan como decisiones ya tomadas. Las pruebas automatizadas continúan en pausa.
+Los catálogos se inicializan; no se diseñan nuevos CRUD de ellos. Los CRUD existentes de tipos y plantillas quedan inventariados y no se eliminan. Las reglas propuestas están identificadas para revisión y no se presentan como decisiones ya tomadas. Consultar la evidencia específica de cada entrega. La integración real con LoginControl requiere validación en el entorno institucional.

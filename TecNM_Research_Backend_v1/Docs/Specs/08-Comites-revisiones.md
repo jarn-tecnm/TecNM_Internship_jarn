@@ -102,6 +102,8 @@ Detalle interno: campos persistidos del recurso en camelCase, excepto secretos, 
 
 POST reviews usa únicamente `{committeeMemberId}`. POST academic-decisions usa `{statusId, rationale, documentId}`; `decidedAt` del diccionario es asignado por servidor y no campo editable. Respuesta 201 fila histórica con actor y fecha. Consultar historial no lo convierte en recurso editable. Asignaciones y cierre de envío no cambian automáticamente el estado del proyecto; esa relación requiere D05.
 
+Para listar expedientes por integrante asignado o autoridad académica, consultar los [contratos de bandejas](13-Lecturas-para-interfaz.md#bandejas).
+
 ## Restricciones adicionales verificadas en índices
 
 SQL: un usuario activo por comité y un integrante activo por rol de comité. No asignar dos presidentes, secretarios o jefes de carrera activos al mismo comité. Cerrar o desactivar correctamente el periodo anterior antes de sustituirlo; conservar las referencias de dictámenes. Estas restricciones no se sustituyen por una regla inventada de quórum.

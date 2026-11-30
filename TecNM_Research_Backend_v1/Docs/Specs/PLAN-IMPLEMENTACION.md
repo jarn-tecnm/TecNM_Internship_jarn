@@ -1,11 +1,11 @@
 # Orden de implementación y dependencias
 
-Esta es la guía para una fase posterior. El paquete actual no implementa backend ni Vue, no ejecuta migraciones y no promete que el sistema completo se termine en un plazo fijo. Todos los módulos del inventario están incluidos.
+Secuencia para completar los módulos de Investigación. En cada paso de negocio, implementar y comprobar la API antes de conectar la pantalla correspondiente de [Frontend](Frontend/README.md). El paso 13 valida el recorrido integral y el despliegue.
 
 | Orden | Entrega | Dependencias | Condición para darla por terminada |
 |---|---|---|---|
 | 0 | Conciliar esquema real, SQL adjunto, SQL de repo y mapeos EF | Copia no destructiva de esquema real | is_active, activities y progresos coinciden; scaffolding preserva extensiones y compila |
-| 1 | Configuración transversal y contexto de identidad | 0; D01/D02 para integración definitiva | DTO/errores/paginación uniformes; actor confiable en desarrollo; política productiva definida |
+| 1 | Configuración transversal y contexto de identidad | 0; D01/D02 para integración definitiva | DTO, errores y paginación uniformes; sesión LoginControl y actor local de acuerdo con Authentication; política productiva definida |
 | 2 | Inicialización separada de datos de referencia | 0; D09 | Seed repetible, sin usuarios/proyectos DEMO ni DROP; FK por código; no endpoints administrativos nuevos |
 | 3 | Usuarios de referencia, investigadores y estudiantes | 1–2 | Perfiles únicos, CV/adscripciones y validación de pertenencia |
 | 4 | Documentos y consulta de referencias existentes | 1–3 | Carga/descarga autorizada, metadata inmutable, límite coherente y conteos correctos |
@@ -26,8 +26,10 @@ La escritura de eventos de auditoría se implementa junto con cada mutación; el
 1. Leer AGENTS, regla general, inventario, contrato del módulo y decisiones que afecten la entrega.
 2. Comparar implementación real contra contrato. No reescribir CRUD existente si solo faltan filtros/permisos.
 3. Implementar el módulo agrupando archivos sencillos y separando transacciones complejas cuando ayude a entenderlas.
-4. Compilar proyecto; verificar criterios manualmente con API y PostgreSQL. Mantener automatización pausada.
+4. Compilar y verificar el contrato REST con PostgreSQL. Conectar la vista cuando su API y lecturas auxiliares estén disponibles y ejecutar los criterios de aceptación de la interfaz.
 5. Revisar diff, actualizar estado del inventario y registrar comprobaciones realmente ejecutadas.
+
+Incorporar las [lecturas auxiliares](13-Lecturas-para-interfaz.md) junto con cada entrega que las use: perfil propio en personas, lectores de referencia con sus formularios, bandejas con comités y resoluciones, y descarga por manifiesto con envíos.
 
 ## Recorrido manual integral de aceptación futura
 

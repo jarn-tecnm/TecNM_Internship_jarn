@@ -2,23 +2,21 @@
 
 ## Alcance y estado
 
-Existentes: ICurrentActor y DevelopmentActor en Common/ApiSupport.cs; tablas access.users, c_roles, c_permissions, users_roles, roles_permissions. Faltante: autenticación de la macroplataforma, autorización de endpoints y filtros por recurso. Program.cs no configura UseAuthentication/UseAuthorization. Un paquete JWT instalado no equivale a integración activa.
+La sesión de Investigación usa LoginControl y una sesión local revocable. El contrato aplicable para autenticación, aprovisionamiento de la identidad local, roles y permisos de la sesión, CSRF y logout está en [Authentication](Authentication/README.md). La sesión se consulta mediante `GET /api/v1/session/me`. La validación con el portal institucional real sigue pendiente (D01).
 
-La macroplataforma inicia sesión. Esta API valida la credencial que entregue mediante contrato aún pendiente D01. No aceptar userId ni roles de un encabezado libre o body como autenticación. No crear `/auth/login`, contraseñas ni recuperación de cuentas. DevelopmentActor solo Development; operaciones privadas en producción requieren identidad validada y usuario local activo.
+Este documento define los alcances de negocio y las operaciones administrativas propuestas. Los perfiles de investigador y estudiante se mantienen por separado según [02](02-Personas.md). Para localizar el perfil propio sin depender de un listado administrativo, consultar [13](13-Lecturas-para-interfaz.md).
 
 ## Contratos propuestos
 
 | Método | Ruta bajo /api/v1 | Entrada | Respuesta |
 |---|---|---|---|
-| GET | `/me` | Credencial validada | 200 {id,givenName,familyName,email,roles,permissions,researcherId,studentId} |
 | GET | `/users` | PageQuery, search | 200 lista administrativa; datos mínimos para selección |
 | GET | `/users/{id}` | id | 200 perfil de referencia; propio o administrador |
-| POST | `/integration/users/sync` | identityProvider, externalSubject, email, givenName, familyName | 200 {id,created,updated} |
 | GET | `/users/{id}/roles` | id | 200 relaciones de roles existentes |
 | POST | `/users/{id}/roles` | {roleId} | 201 relación |
 | DELETE | `/users/{id}/roles/{id}` | usuario y relación | 204 baja lógica de asignación |
 
-Sync solo cliente de servicio autenticado y autorizado, no usuario final; mecanismo exacto pendiente D01. Upsert por (identity_provider,external_subject), no por email; nunca otorga roles incluidos por el cliente ni reemplaza el sujeto al actualizar. Las asignaciones no administran definiciones de catálogos: no CRUD de roles, permisos ni roles_permissions en esta fase; estos últimos se inicializan por script. La administración de asignaciones es propuesta y exige impedir autoescalamiento. No sincronizar masivamente de un módulo externo sin contrato acordado.
+Las asignaciones no administran definiciones de rol ni permiso. La administración de asignaciones es propuesta bajo D02 y exige impedir el autoescalamiento. Cualquier sincronización adicional de usuarios requiere un acuerdo de integración propio.
 
 ## Política por recurso (propuesta conservadora)
 
@@ -38,10 +36,7 @@ Los permisos son necesarios pero no sustituyen pertenencia, autoría ni rol que 
 
 1. Usuario local inactivo/eliminado no puede escribir aunque su credencial externa sea válida.
 2. Solo relaciones usuario-rol y rol-permiso activas/no eliminadas y catálogos activos otorgan permisos. Invalidación tras revocar rol en siguiente petición o plazo de caché explícito; inicialmente consultar por petición.
-3. GET /me sin credencial: 401; con credencial inválida: 401; sin permisos: 403 en ruta protegida.
-4. Repetir sync del mismo sujeto: mismo id sin duplicados; email compartido no fusiona sujetos.
-5. Modificar el body para atribuir auditoría a otro usuario no afecta actor persistido.
-6. Revocar membresía/rol impide operaciones siguientes; el historial conserva actor anterior.
-7. Académica requiere rol academic_authority aunque administrator posea permiso academic.authorize en datos DEMO.
-
-No implementar formato de token, issuer, audience o claves mediante valores inventados; D01 bloquea solo integración productiva, no la documentación ni el diseño de módulos.
+3. GET `/api/v1/session/me` sin sesión válida devuelve 401. Una sesión válida sin roles informa `pending_permissions`. Una operación de negocio sin el permiso exigido se rechaza.
+4. Modificar el body para atribuir auditoría a otro usuario no afecta actor persistido.
+5. Revocar membresía/rol impide operaciones siguientes; el historial conserva actor anterior.
+6. Académica requiere rol academic_authority aunque administrator posea permiso academic.authorize en datos DEMO.

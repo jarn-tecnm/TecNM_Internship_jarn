@@ -78,7 +78,7 @@ POST `/projects/{projectId}/submissions`: body `{committeeId, applicationId?}`; 
 
 PATCH `/submissions/{id}/processing-status`: `{processingStatus}`; 204; solo administrador en ámbito del proyecto. El responsable puede retirar su envío mediante el valor withdrawn mientras esté in_process; completed se reserva a administración. Esta política es propuesta D02.
 
-GET `/submissions/{id}/snapshot`: 200 proyección de datos congelados; filtrar rutas de almacenamiento, email y otros datos no autorizados. GET documentos del envío retorna referencias a versiones fijadas y descarga protegida a través del archivo. Asociación documental de postulación: `/applications/{applicationId}/documents`, contrato V. PUT applications deja de permitirse después de que la postulación esté fijada por un envío (409).
+GET `/submissions/{id}/snapshot`: 200 proyección de datos congelados; filtrar rutas de almacenamiento, email y otros datos no autorizados. GET documentos del envío retorna referencias a versiones fijadas. La [descarga mediante el manifiesto](13-Lecturas-para-interfaz.md#descarga-del-manifiesto) aplica el ámbito del expediente. Asociación documental de postulación: `/applications/{applicationId}/documents`, contrato V. PUT applications deja de permitirse después de que la postulación esté fijada por un envío (409).
 
 ## Restricciones adicionales verificadas en índices
 
