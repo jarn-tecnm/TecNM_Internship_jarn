@@ -22,8 +22,8 @@ builder.Services.AddResearchSharedServices();
 builder.Services.AddAuthenticationModule(builder.Configuration, builder.Environment);
 builder.Services.AddCallsModule();
 builder.Services.AddDocumentsModule();
-builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 30 * 1024 * 1024);
-builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = 30 * 1024 * 1024);
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 32 * 1024 * 1024);
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => o.MultipartBodyLengthLimit = 32 * 1024 * 1024);
 
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(connectionString)) throw new InvalidOperationException("Falta ConnectionStrings:DefaultConnection.");
@@ -84,7 +84,13 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
-app.MapGet("/api/health/ready", async (AppDbContext db, IDataProtectionProvider keys, CancellationToken ct) =>
+app.MapGet("/api/v1/health/live", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapGet("/api/health/ready", Ready).AllowAnonymous();
+app.MapGet("/api/v1/health/ready", Ready).AllowAnonymous();
+app.MapControllers();
+app.Run();
+
+static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys, CancellationToken ct)
 {
     try
     {
@@ -96,7 +102,6 @@ app.MapGet("/api/health/ready", async (AppDbContext db, IDataProtectionProvider 
         return Results.Ok(new { status = "ok" });
     }
     catch { return Results.Json(new { status = "unavailable" }, statusCode: 503); }
-}).AllowAnonymous();
-app.MapControllers();
-app.Run();
+}
+
 public partial class Program { }

@@ -15,7 +15,6 @@ namespace TecNM.Research.Features.Calls;
 public class CallsController(ICallsService service) : ControllerBase
 {
     [HttpGet] public async Task<IActionResult> List([FromQuery] CallsQuery query, CancellationToken ct) => Ok(await service.ListAsync(query, false, ct));
-    [HttpGet("open")] public async Task<IActionResult> Open([FromQuery] CallsQuery query, CancellationToken ct) => Ok(await service.ListAsync(query, true, ct));
     [HttpGet("options")] public async Task<IActionResult> Options(CancellationToken ct) => Ok(await service.OptionsAsync(ct));
     [HttpGet("{id:long:min(1)}")] public async Task<IActionResult> Get(long id, CancellationToken ct) => Ok(await service.GetAsync(id, ct));
     [HttpPost] public async Task<IActionResult> Create(CallCreateRequest request, CancellationToken ct)
@@ -91,7 +90,7 @@ public interface ICallsService
     Task RestoreAsync(long id, CancellationToken ct);
 }
 
-public class CallsService(AppDbContext db, ICurrentActor actor) : ICallsService
+public class CallsService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http) : ICallsService
 {
     private static IQueryable<CCalls> OpenCalls(IQueryable<CCalls> q, DateTime now) => q.Where(c => c.DeletedAt == null && c.IsActive && c.IsVisible && c.OpensAt <= now && now < c.ClosesAt && c.Organization.IsActive && c.Organization.IsVisible && c.Organization.DeletedAt == null && c.CallType.IsActive && c.CallType.IsVisible && c.CallType.DeletedAt == null);
     private static Expression<Func<CCalls, CallResponse>> Project(DateTime now, bool publicRead = false) => c => new CallResponse
@@ -136,18 +135,26 @@ public class CallsService(AppDbContext db, ICurrentActor actor) : ICallsService
         var call = new CCalls { IsActive = true, IsVisible = false };
         Apply(request, call);
         RecordActions.Created(call, actor.Id);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
         db.CCalls.Add(call);
         await db.SaveChangesAsync(ct);
+        ResearchAudit.Add<CCalls>(db, "create", call.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await ReadOneAsync(call.Id, ct);
     }
     public async Task<CallResponse> UpdateAsync(long id, CallUpdateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, id, ct);
         var call = await RecordActions.FindAsync<CCalls>(db, id, ct);
         await ValidateAsync(request, call, ct);
         if ((call.OrganizationId != request.OrganizationId || call.CallTypeId != request.CallTypeId) && await db.ProjectsApplications.AnyAsync(a => a.CallId == id && a.DeletedAt == null, ct)) throw new ApiFault(409, "No se puede cambiar organización o tipo después de recibir postulaciones.");
         Apply(request, call);
         RecordActions.Updated(call, actor.Id);
+        ResearchAudit.Add<CCalls>(db, "update", id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await ReadOneAsync(id, ct);
     }
     private async Task ValidateAsync(CallUpdateRequest request, CCalls? current, CancellationToken ct)
@@ -166,14 +173,18 @@ public class CallsService(AppDbContext db, ICurrentActor actor) : ICallsService
         call.OpensAt = request.OpensAt!.Value.UtcDateTime; call.ClosesAt = request.ClosesAt!.Value.UtcDateTime;
         call.DisplayOrder = request.DisplayOrder; call.Notes = RecordActions.Clean(request.Notes);
     }
-    public async Task ActiveAsync(long id, bool active, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct); RecordActions.SetActive(c, active, actor.Id); await db.SaveChangesAsync(ct); }
-    public async Task VisibilityAsync(long id, bool visible, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct); RecordActions.SetVisible(c, visible, actor.Id); await db.SaveChangesAsync(ct); }
+    public async Task ActiveAsync(long id, bool active, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct); RecordActions.SetActive(c, active, actor.Id); ResearchAudit.Add<CCalls>(db, "active", id, null, actor.Id, http.HttpContext?.TraceIdentifier); await db.SaveChangesAsync(ct); }
+    public async Task VisibilityAsync(long id, bool visible, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct); RecordActions.SetVisible(c, visible, actor.Id); ResearchAudit.Add<CCalls>(db, "visibility", id, null, actor.Id, http.HttpContext?.TraceIdentifier); await db.SaveChangesAsync(ct); }
     public async Task DeleteAsync(long id, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, id, ct);
         var call = await RecordActions.FindAsync<CCalls>(db, id, ct);
         if (await db.ProjectsApplications.AnyAsync(a => a.CallId == id && a.DeletedAt == null, ct)) throw new ApiFault(409, "La convocatoria tiene postulaciones. Desactívala en lugar de eliminarla.");
         RecordActions.Delete(call, actor.Id);
+        ResearchAudit.Add<CCalls>(db, "delete", id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
-    public async Task RestoreAsync(long id, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct, true); if (c.DeletedAt == null) return; RecordActions.Restore(c, actor.Id); await db.SaveChangesAsync(ct); }
+    public async Task RestoreAsync(long id, CancellationToken ct) { var c = await RecordActions.FindAsync<CCalls>(db, id, ct, true); if (c.DeletedAt == null) return; RecordActions.Restore(c, actor.Id); ResearchAudit.Add<CCalls>(db, "restore", id, null, actor.Id, http.HttpContext?.TraceIdentifier); await db.SaveChangesAsync(ct); }
 }

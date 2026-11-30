@@ -4,7 +4,7 @@ Esta carpeta reúne los contratos REST y las especificaciones de interfaz para I
 
 ## Cómo leer y ejecutar el trabajo después
 
-Comenzar por INVENTARIO, reglas generales y decisiones. Para implementar una entrega, seguir PLAN-IMPLEMENTACION y la especificación correspondiente. El diccionario reproduce nombres reales del SQL; no reemplaza reglas ni autoriza CRUD automáticamente.
+Consultar [la verificación del backend](VERIFICACION.md#backend-de-research) para la configuración actual. El inventario conserva la revisión inicial del proyecto. Para implementar una entrega, seguir PLAN-IMPLEMENTACION y la especificación correspondiente. El diccionario reproduce nombres reales del SQL; no reemplaza reglas ni autoriza CRUD automáticamente.
 
 | Archivo | Contenido |
 |---|---|

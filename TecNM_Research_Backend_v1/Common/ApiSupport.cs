@@ -20,6 +20,8 @@ public sealed class ApiFaultHandler(IProblemDetailsService problems) : IExceptio
         if (pg is not null && pg.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation) fault = new ApiFault(409, "El registro está duplicado o tiene referencias incompatibles. Actualiza los datos e inténtalo nuevamente.");
         if (pg?.SqlState == PostgresErrorCodes.CheckViolation) fault = new ApiFault(400, "Los datos no cumplen las restricciones de la base de datos.");
         if (pg?.SqlState == PostgresErrorCodes.RaiseException) fault = new ApiFault(409, "La operación contradice una regla de historial o versionado de la base de datos.");
+        if (pg?.SqlState is PostgresErrorCodes.DeadlockDetected or PostgresErrorCodes.SerializationFailure)
+            fault = new ApiFault(409, "El registro cambió durante la operación. Actualiza los datos e inténtalo nuevamente.");
         if (fault is null && DatabaseErrors.IsDatabase(error))
         {
             await Features.Authentication.SecurityProblems.WriteAsync(context, 503, "session_store_unavailable", ct);
@@ -80,6 +82,8 @@ public record OptionResponse(long Id, string Code, string Name);
 public interface IAuditedRecord
 {
     long Id { get; set; }
+    int DisplayOrder { get; set; }
+    string? Notes { get; set; }
     bool IsActive { get; set; }
     bool IsVisible { get; set; }
     DateTime CreatedAt { get; set; }

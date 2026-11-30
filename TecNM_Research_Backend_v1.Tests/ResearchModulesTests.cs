@@ -1,0 +1,151 @@
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using TecNM.Research.Entities;
+using Xunit;
+
+namespace TecNM.Research.Tests;
+
+public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTestApp>
+{
+    [Fact]
+    public async Task AdministratorCreatesProjectPlanDocumentsAndFrozenSubmission()
+    {
+        app.Reset();
+        app.EnableStatusChanges = true;
+        using var browser = app.Browser();
+        await Login(browser);
+        var input = await app.Database(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
+            var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
+            db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            await db.SaveChangesAsync();
+            return new
+            {
+                UserId = user.Id,
+                OrganizationId = await db.COrganizations.Select(o => o.Id).FirstAsync(),
+                CurrencyId = await db.CCurrencies.Select(c => c.Id).FirstAsync(),
+                ResearcherRoleId = await db.CResearchersRoles.Select(r => r.Id).FirstAsync(),
+                BudgetCategoryId = await db.CBudgetCategories.Select(b => b.Id).FirstAsync(),
+                DocumentId = await db.Documents.Where(d => d.IsActive && d.DeletedAt == null && d.DocumentType.Code == "protocol").Select(d => d.Id).FirstAsync(),
+                AuthorityDocumentId = await db.Documents.Where(d => d.IsActive && d.DeletedAt == null && d.DocumentType.Code == "academic_authorization")
+                    .Select(d => d.Id).FirstAsync(),
+                CommitteeRoleId = await db.CCommitteeRoles.Where(r => r.Code == "president").Select(r => r.Id).SingleAsync(),
+                OutcomeId = await db.CReviewOutcomes.Where(r => r.Code == "approved").Select(r => r.Id).SingleAsync(),
+                DecisionStatusId = await db.CAcademicAuthorizationStatuses.Where(r => r.Code == "authorized").Select(r => r.Id).SingleAsync(),
+                ActivityStatusId = await db.CActivityStatuses.Where(r => r.Code == "in_progress").Select(r => r.Id).SingleAsync()
+            };
+        });
+        var token = (await browser.GetFromJsonAsync<JsonElement>("/api/v1/session/csrf")).GetProperty("requestToken").GetString()!;
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var options = await browser.GetAsync("/api/v1/reference-data/researcher-roles/options");
+        await Verify(options, HttpStatusCode.OK);
+        var researcher = await Create(browser, token, "/api/v1/researchers", new { input.UserId });
+        var researcherId = researcher.GetProperty("id").GetInt64();
+        var project = await Create(browser, token, "/api/v1/projects", new
+        {
+            ReferenceCode = Guid.NewGuid().ToString("N"), Title = "Proyecto de prueba", input.OrganizationId, input.CurrencyId,
+            IsManagedInPlatform = true, StartsOn = today, EndsOn = today.AddDays(30),
+            InitialLead = new { ResearcherId = researcherId, input.ResearcherRoleId, StartsOn = today, ChangeReason = "Designación inicial" }
+        });
+        var projectId = project.GetProperty("id").GetInt64();
+        var root = $"/api/v1/projects/{projectId}";
+        await Verify(await browser.GetAsync(root), HttpStatusCode.OK);
+        await Verify(await browser.GetAsync(root + "/summary"), HttpStatusCode.OK);
+        await Verify(await browser.GetAsync(root + "/current-status"), HttpStatusCode.OK);
+        using var workbook = await browser.GetAsync($"/api/v1/exports/projects?format=xlsx&search={project.GetProperty("referenceCode").GetString()}");
+        await Verify(workbook, HttpStatusCode.OK);
+        Assert.Equal(new byte[] { 80, 75 }, (await workbook.Content.ReadAsByteArrayAsync())[..2]);
+        using var pdf = await browser.GetAsync($"/api/v1/exports/projects?format=pdf&search={project.GetProperty("referenceCode").GetString()}");
+        await Verify(pdf, HttpStatusCode.OK);
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString((await pdf.Content.ReadAsByteArrayAsync())[..4]));
+        var objective = await Create(browser, token, root + "/objectives", new { ObjectiveType = "general", Description = "Objetivo" });
+        var milestone = await Create(browser, token, $"/api/v1/objectives/{objective.GetProperty("id").GetInt64()}/milestones",
+            new { Title = "Hito", DueOn = today.AddDays(5) });
+        var activity = await Create(browser, token, $"/api/v1/milestones/{milestone.GetProperty("id").GetInt64()}/activities",
+            new { Title = "Actividad", StartsOn = today, EndsOn = today.AddDays(1) });
+        var activityId = activity.GetProperty("id").GetInt64();
+        var status = await Create(browser, token, $"/api/v1/activities/{activityId}/status-history",
+            new { StatusId = input.ActivityStatusId, CompletionPercentage = 25, Reason = "Avance de prueba",
+                Documents = new[] { new { input.DocumentId, Title = "Evidencia" } } });
+        await Verify(await browser.GetAsync($"/api/v1/activities/status-history/{status.GetProperty("id").GetInt64()}/documents"), HttpStatusCode.OK);
+        await Verify(await browser.GetAsync(root + "/work-plan"), HttpStatusCode.OK);
+
+        await Create(browser, token, root + "/budget-items", new { input.BudgetCategoryId, Description = "Material", Quantity = 2, UnitCost = 10 });
+        var totals = await browser.GetFromJsonAsync<JsonElement>(root + "/financial-summary");
+        Assert.Equal(20m, totals.GetProperty("budgetTotal").GetDecimal());
+        var original = await Create(browser, token, root + "/documents", new { input.DocumentId, Title = "Protocolo" });
+        var committee = await Create(browser, token, "/api/v1/committees", new { Name = "Comité de prueba", StartsOn = today });
+        var committeeId = committee.GetProperty("id").GetInt64();
+        var member = await Create(browser, token, $"/api/v1/committees/{committeeId}/members",
+            new { input.UserId, input.CommitteeRoleId, StartsOn = today });
+        var submission = await Create(browser, token, root + "/submissions", new { CommitteeId = committeeId });
+        var sid = submission.GetProperty("id").GetInt64();
+        var v2 = await Create(browser, token, root + "/documents", new { input.DocumentId, Title = "Protocolo" });
+        Assert.Equal(2, v2.GetProperty("versionNumber").GetInt32());
+        var manifest = await browser.GetFromJsonAsync<JsonElement>($"/api/v1/submissions/{sid}/documents");
+        Assert.Equal(original.GetProperty("id").GetInt64(),
+            manifest.GetProperty("items")[0].GetProperty("projectDocumentId").GetInt64());
+        var snapshot = await browser.GetFromJsonAsync<JsonElement>($"/api/v1/submissions/{sid}/snapshot");
+        Assert.Equal("Proyecto de prueba", snapshot.GetProperty("project").GetProperty("title").GetString());
+        Assert.DoesNotContain("storage_key", snapshot.GetRawText());
+        await Create(browser, token, root + "/documents", new { DocumentId = input.AuthorityDocumentId, Title = "Oficio" });
+        var decisionRoute = $"/api/v1/submissions/{sid}/academic-decisions";
+        var decision = new { StatusId = input.DecisionStatusId, Rationale = "Autorización con oficio", DocumentId = input.AuthorityDocumentId };
+        await Verify(await Send(browser, token, HttpMethod.Post, decisionRoute, decision), HttpStatusCode.Forbidden);
+        await app.Database(async db =>
+        {
+            var authority = await db.CRoles.Where(r => r.Code == "academic_authority").Select(r => r.Id).SingleAsync();
+            db.UsersRoles.Add(new UsersRoles { UserId = input.UserId, RoleId = authority, IsActive = true });
+            return await db.SaveChangesAsync();
+        });
+        await Create(browser, token, decisionRoute, decision);
+        await Verify(await browser.GetAsync(decisionRoute + "/current"), HttpStatusCode.OK);
+        var review = await Create(browser, token, $"/api/v1/submissions/{sid}/reviews",
+            new { CommitteeMemberId = member.GetProperty("id").GetInt64() });
+        var reviewRoute = $"/api/v1/reviews/{review.GetProperty("id").GetInt64()}";
+        await Verify(await Send(browser, token, HttpMethod.Post, reviewRoute + "/complete", new { input.OutcomeId, Assessment = "Revisado" }), HttpStatusCode.OK);
+        await Verify(await Send(browser, token, HttpMethod.Put, reviewRoute, new { Assessment = "No se puede cambiar" }), HttpStatusCode.Conflict);
+        await Verify(await browser.GetAsync($"/api/v1/audit-logs?projectId={projectId}"), HttpStatusCode.OK);
+
+        app.Reset();
+        using var stranger = app.Browser();
+        await Login(stranger);
+        await Verify(await stranger.GetAsync(root), HttpStatusCode.NotFound);
+        await Verify(await stranger.GetAsync("/api/v1/exports/projects?format=xlsx"), HttpStatusCode.Forbidden);
+        await Verify(await stranger.GetAsync("/api/v1/public/projects/" + projectId), HttpStatusCode.NotFound);
+        await Verify(await stranger.GetAsync($"/api/v1/submissions/{sid}/snapshot"), HttpStatusCode.NotFound);
+    }
+
+    private static async Task Login(HttpClient browser)
+    {
+        var start = await browser.GetAsync("/api/v1/session/logincontrol?ticket=" + new string('1', 64));
+        await Verify(start, HttpStatusCode.Found);
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+        await Verify(await browser.GetAsync("/api/v1/session/logincontrol?code=" + new string('2', 64) + "&state=" + state),
+            HttpStatusCode.SeeOther);
+    }
+
+    private static async Task<JsonElement> Create(HttpClient browser, string token, string route, object body)
+    {
+        using var response = await Send(browser, token, HttpMethod.Post, route, body);
+        await Verify(response, HttpStatusCode.Created);
+        Assert.NotNull(response.Headers.Location);
+        await Verify(await browser.GetAsync(response.Headers.Location), HttpStatusCode.OK);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static async Task<HttpResponseMessage> Send(HttpClient browser, string token, HttpMethod method, string route, object body)
+    {
+        using var request = new HttpRequestMessage(method, route) { Content = JsonContent.Create(body) };
+        request.Headers.Add("Origin", AuthTestApp.Origin);
+        request.Headers.Add("X-CSRF-TOKEN", token);
+        return await browser.SendAsync(request);
+    }
+
+    private static async Task Verify(HttpResponseMessage response, HttpStatusCode expected) =>
+        Assert.True(response.StatusCode == expected, $"{response.RequestMessage?.RequestUri}: {response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+}

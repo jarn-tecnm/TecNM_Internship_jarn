@@ -53,7 +53,7 @@ public record DocumentResponse(long Id, long DocumentTypeId, string DocumentType
 public record DownloadFile(FileStream Stream, string Name, string MediaType);
 public record DocumentReferences(long Id, int Projects, int Applications, int Budgets, int Expenses, int Funding, int Outputs, int ObjectivesHistory, int MilestonesHistory, int ActivitiesHistory, int AcademicHistory, int AcademicSubmissions);
 
-public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage, ResearchAccessProfile access)
+public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage, ResearchAccessProfile access, IHttpContextAccessor http, ILogger<DocumentsService> logger)
 {
     private IQueryable<DocumentEntity> Read() => db.Documents.AsNoTracking().Where(d => d.DeletedAt == null).OrderByDescending(d => d.Id);
     private async Task<IQueryable<DocumentEntity>> AuthorizedReadAsync(CancellationToken ct)
@@ -79,9 +79,22 @@ public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileSt
         var file = await storage.SaveAsync(request.File, ct);
         var d = new DocumentEntity { DocumentTypeId = request.DocumentTypeId, OriginalFileName = file.OriginalName, StorageKey = file.Key, MediaType = file.MediaType, SizeBytes = file.Size, Sha256 = file.Sha256, UploadedBy = userId, UploadedAt = DateTime.UtcNow, IsActive = true, IsVisible = true, DisplayOrder = request.DisplayOrder, Notes = RecordActions.Clean(request.Notes) };
         RecordActions.Created(d, userId);
-        db.Documents.Add(d);
-        // Si falla la BD no se borra el binario: una confirmación de commit podría ser ambigua.
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            db.Documents.Add(d);
+            await db.SaveChangesAsync(ct);
+            ResearchAudit.Add<DocumentEntity>(db, "upload", d.Id, null, userId, http.HttpContext?.TraceIdentifier);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            // Conciliar el binario sin eliminarlo ante una confirmación de commit ambigua.
+            logger.LogWarning("Carga pendiente de conciliación. StorageKey: {StorageKey}; solicitud: {RequestId}.",
+                file.Key, http.HttpContext?.TraceIdentifier);
+            throw;
+        }
         return await GetAsync(d.Id, ct);
     }
     public async Task<DownloadFile> DownloadAsync(long id, CancellationToken ct)
@@ -91,6 +104,6 @@ public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileSt
     }
     public async Task<DocumentReferences> ReferencesAsync(long id, CancellationToken ct)
     {
-        return await db.Documents.AsNoTracking().Where(d => d.Id == id && d.DeletedAt == null).Select(d => new DocumentReferences(d.Id, d.ProjectsDocuments.Count, d.ProjectsApplicationsDocuments.Count, d.ProjectsBudgetDocuments.Count, d.ProjectsExpensesDocuments.Count, d.ProjectsFundingDocuments.Count, d.ResearchOutputsDocuments.Count, d.ObjectivesStatusHistoryDocuments.Count, d.MilestonesStatusHistoryDocuments.Count, d.ActivitiesStatusHistoryDocuments.Count, d.AcademicAuthorizationsHistory.Count, d.ProjectsApplicationsDocuments.Count)).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Documento no encontrado.");
+        return await db.Documents.AsNoTracking().Where(d => d.Id == id && d.DeletedAt == null).Select(d => new DocumentReferences(d.Id, d.ProjectsDocuments.Count, d.ProjectsApplicationsDocuments.Count, d.ProjectsBudgetDocuments.Count, d.ProjectsExpensesDocuments.Count, d.ProjectsFundingDocuments.Count, d.ResearchOutputsDocuments.Count, d.ObjectivesStatusHistoryDocuments.Count, d.MilestonesStatusHistoryDocuments.Count, d.ActivitiesStatusHistoryDocuments.Count, d.AcademicAuthorizationsHistory.Count, d.ProjectsDocuments.SelectMany(p => p.SubmissionsDocuments).Count())).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Documento no encontrado.");
     }
 }

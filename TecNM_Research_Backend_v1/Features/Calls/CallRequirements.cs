@@ -38,7 +38,7 @@ public class CallRequirementsUpdateRequest
 public sealed class CallRequirementsCreateRequest : CallRequirementsUpdateRequest { }
 public record CallRequirementResponse(long Id, long CallId, string Title, string Description, bool IsRequired, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime? DeletedAt);
 
-public class CallRequirementsService(AppDbContext db, ICurrentActor actor)
+public class CallRequirementsService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     public static IQueryable<CallsRequirements> Read(AppDbContext db) => db.CallsRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
     public static readonly Expression<Func<CallsRequirements, CallRequirementResponse>> Projection = e => new CallRequirementResponse(e.Id, e.CallId, e.Title, e.Description, e.IsRequired, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.DeletedAt);
@@ -65,6 +65,8 @@ public class CallRequirementsService(AppDbContext db, ICurrentActor actor)
     }
     public async Task<CallRequirementResponse> CreateAsync(long callId, CallRequirementsCreateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         await ValidateAsync(request, ct);
         var e = new CallsRequirements { CallId = callId, IsActive = true, IsVisible = true };
@@ -72,17 +74,24 @@ public class CallRequirementsService(AppDbContext db, ICurrentActor actor)
         RecordActions.Created(e, actor.Id);
         db.CallsRequirements.Add(e);
         await db.SaveChangesAsync(ct);
+        ResearchAudit.Add<CallsRequirements>(db, "create", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(callId, e.Id, ct);
     }
     public async Task<CallRequirementResponse> UpdateAsync(long callId, long id, CallRequirementsUpdateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         await ValidateAsync(request, ct);
         var e = await RecordActions.FindAsync<CallsRequirements>(db, id, ct);
         if (e.CallId != callId) throw new ApiFault(404, "El requisito no pertenece a esta convocatoria.");
         Apply(request, e);
         RecordActions.Updated(e, actor.Id);
+        ResearchAudit.Add<CallsRequirements>(db, "update", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(callId, id, ct);
     }
     private async Task ValidateAsync(CallRequirementsUpdateRequest request, CancellationToken ct)
@@ -98,6 +107,8 @@ public class CallRequirementsService(AppDbContext db, ICurrentActor actor)
     }
     public async Task StateAsync(long callId, long id, bool? active, bool? visible, bool delete, bool restore, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         var e = await RecordActions.FindAsync<CallsRequirements>(db, id, ct, restore);
         if (e.CallId != callId) throw new ApiFault(404, "El requisito no pertenece a esta convocatoria.");
@@ -105,6 +116,8 @@ public class CallRequirementsService(AppDbContext db, ICurrentActor actor)
         else if (delete) RecordActions.Delete(e, actor.Id);
         else if (active.HasValue) RecordActions.SetActive(e, active.Value, actor.Id);
         else if (visible.HasValue) RecordActions.SetVisible(e, visible.Value, actor.Id);
+        ResearchAudit.Add<CallsRequirements>(db, "change_state", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 }

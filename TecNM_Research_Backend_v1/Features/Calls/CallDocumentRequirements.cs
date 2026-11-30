@@ -39,7 +39,7 @@ public class CallDocumentRequirementsUpdateRequest
 public sealed class CallDocumentRequirementsCreateRequest : CallDocumentRequirementsUpdateRequest { }
 public record CallDocumentRequirementResponse(long Id, long CallId, string Title, long DocumentTypeId, string DocumentTypeName, long? TemplateId, string? TemplateName, string WorkflowStage, bool IsRequired, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime? DeletedAt);
 
-public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor actor)
+public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     public static IQueryable<CallsDocumentRequirements> Read(AppDbContext db) => db.CallsDocumentRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
     public static readonly Expression<Func<CallsDocumentRequirements, CallDocumentRequirementResponse>> Projection = e => new CallDocumentRequirementResponse(e.Id, e.CallId, e.Title, e.DocumentTypeId, e.DocumentType.Name, e.DocumentType.TemplateId, e.DocumentType.Template == null ? null : e.DocumentType.Template.Name, e.WorkflowStage, e.IsRequired, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.DeletedAt);
@@ -66,6 +66,8 @@ public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor acto
     }
     public async Task<CallDocumentRequirementResponse> CreateAsync(long callId, CallDocumentRequirementsCreateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         await ValidateAsync(request, ct);
         var e = new CallsDocumentRequirements { CallId = callId, IsActive = true, IsVisible = true };
@@ -73,17 +75,24 @@ public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor acto
         RecordActions.Created(e, actor.Id);
         db.CallsDocumentRequirements.Add(e);
         await db.SaveChangesAsync(ct);
+        ResearchAudit.Add<CallsDocumentRequirements>(db, "create", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
+        await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(callId, e.Id, ct);
     }
     public async Task<CallDocumentRequirementResponse> UpdateAsync(long callId, long id, CallDocumentRequirementsUpdateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         await ValidateAsync(request, ct);
         var e = await RecordActions.FindAsync<CallsDocumentRequirements>(db, id, ct);
         if (e.CallId != callId) throw new ApiFault(404, "El requisito no pertenece a esta convocatoria.");
         Apply(request, e);
         RecordActions.Updated(e, actor.Id);
+        ResearchAudit.Add<CallsDocumentRequirements>(db, "update", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(callId, id, ct);
     }
     private async Task ValidateAsync(CallDocumentRequirementsUpdateRequest request, CancellationToken ct)
@@ -99,6 +108,8 @@ public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor acto
     }
     public async Task StateAsync(long callId, long id, bool? active, bool? visible, bool delete, bool restore, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CallConcurrency.LockAsync(db, callId, ct);
         await EditableAsync(callId, ct);
         var e = await RecordActions.FindAsync<CallsDocumentRequirements>(db, id, ct, restore);
         if (e.CallId != callId) throw new ApiFault(404, "El requisito no pertenece a esta convocatoria.");
@@ -106,6 +117,8 @@ public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor acto
         else if (delete) RecordActions.Delete(e, actor.Id);
         else if (active.HasValue) RecordActions.SetActive(e, active.Value, actor.Id);
         else if (visible.HasValue) RecordActions.SetVisible(e, visible.Value, actor.Id);
+        ResearchAudit.Add<CallsDocumentRequirements>(db, "change_state", e.Id, null, actor.Id, http.HttpContext?.TraceIdentifier);
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
     }
 }

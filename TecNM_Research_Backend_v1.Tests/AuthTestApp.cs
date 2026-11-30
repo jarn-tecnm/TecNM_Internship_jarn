@@ -43,6 +43,7 @@ public sealed class FakeLoginControl : HttpMessageHandler
 public sealed class AuthTestApp : WebApplicationFactory<Program>
 {
     public bool EnableLoginControl { get; init; } = true;
+    public bool EnableStatusChanges { get; set; }
     public bool DisableRateLimit { get; set; } = true;
     public readonly TestClock Clock = new();
     public readonly FakeLoginControl Central = new();
@@ -68,6 +69,7 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] = Connection, ["AllowedHosts"] = "*",
+            ["ResearchWorkflow:EnableStatusChanges"] = EnableStatusChanges.ToString(),
             ["LoginControl:Enabled"] = EnableLoginControl.ToString(), ["LoginControl:PortalUrl"] = "https://logincontrol.test/",
             ["LoginControl:AuthorizeUrl"] = "https://logincontrol.test/api/modules/authorize",
             ["LoginControl:ExchangeUrl"] = "https://logincontrol.test/api/modules/exchange",
