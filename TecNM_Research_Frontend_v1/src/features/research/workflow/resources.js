@@ -1,0 +1,98 @@
+import { access, adminFilter, choice, docSection, integer, processingChoices, projectParts, reference, search } from '../shared/resources'
+import { fields } from './fields'
+
+const admin = { scope: access.administration, manage: 'admin' }
+const call = '/gestion/convocatorias/:callId'
+const project = '/proyectos/:projectId'
+const submission = project + '/envios/:submissionId'
+const frozen = [
+  { title: 'Propuesta al momento del envío', api: '/submissions/:submissionId/snapshot' },
+  { title: 'Archivos fijados en el expediente', api: '/submissions/:submissionId/documents', frozenDocuments: true },
+]
+const openStatus = row => row.processingStatus === 'in_process'
+
+export const resources = [
+  { key: 'calls', title: 'Convocatorias', path: '/gestion/convocatorias', api: '/calls', idKey: 'callId', ...admin,
+    columns: ['name', 'code', 'opensAt', 'closesAt', 'statusName', 'isActive', 'isVisible'],
+    filters: [search, reference('organizationId', 'Organización', 'organizations'), reference('callTypeId', 'Tipo', 'call-types'), choice('statusId', 'Estado', { 1: 'Inactiva', 2: 'Programada', 3: 'Abierta', 4: 'Cerrada' }), ...adminFilter],
+    fields: fields.CallCreate, record: true, create: true, edit: true, remove: true, restore: true, active: true, visibility: true,
+    links: [{ label: 'Requisitos generales', to: call + '/requisitos' }, { label: 'Documentos requeridos', to: call + '/documentos-requeridos' }],
+    unwrap: 'call' },
+  { key: 'call-requirements', title: 'Requisitos de la convocatoria', path: call + '/requisitos', api: '/calls/:callId/requirements',
+    parent: 'calls', ...admin, fields: fields.CallRequirementsCreate, columns: ['title', 'description', 'isRequired', 'isActive', 'isVisible'],
+    record: true, create: true, edit: true, remove: true, restore: true, active: true, visibility: true, filters: adminFilter },
+  { key: 'call-document-requirements', title: 'Documentos requeridos', path: call + '/documentos-requeridos', api: '/calls/:callId/document-requirements',
+    parent: 'calls', ...admin, fields: fields.CallDocumentRequirementsCreate, columns: ['title', 'documentTypeName', 'workflowStage', 'isRequired'],
+    record: true, create: true, edit: true, remove: true, restore: true, active: true, visibility: true,
+    filters: adminFilter },
+  projectParts('applications', 'Postulaciones', 'postulaciones', {
+    manage: 'submit', idKey: 'applicationId', fields: fields.Application,
+    columns: ['applicationNumber', 'callId', 'requestedAmount', 'isActive'],
+    record: true, create: true, edit: true, blocks: [
+      { title: 'Requisitos de la convocatoria', callRequirements: true },
+      docSection('applications', 'applicationId', 'Archivos de la postulación'),
+    ] }),
+  projectParts('submissions', 'Envíos', 'envios', {
+    manage: 'submit', idKey: 'submissionId', fields: fields.Submission, record: true, create: true,
+    createLabel: 'Enviar proyecto', mayCreate: context => context.project?.isManagedInPlatform && context.project?.isActive,
+    createConfirmation: 'El envío fija la propuesta y las versiones vigentes de sus documentos para revisión.',
+    columns: ['versionNumber', 'submittedAt', 'committeeId', 'applicationId', 'processingStatus'],
+    links: [{ label: 'Asignaciones y dictámenes', to: '/gestion/envios/:submissionId/asignaciones?proyecto=:projectId', scope: access.administration },
+      { label: 'Dictámenes del expediente', to: submission + '/dictamenes' },
+      { label: 'Historial de resoluciones', to: submission + '/resoluciones' }],
+    blocks: [...frozen, { title: 'Resolución vigente', api: '/submissions/:submissionId/academic-decisions/current' }],
+    actions: [
+      { label: 'Retirar envío', api: '/submissions/:submissionId/processing-status', method: 'patch',
+        body: { processingStatus: 'withdrawn' }, when: openStatus, confirmation: 'El expediente permanecerá en el historial como retirado.' },
+      { label: 'Completar tramitación', api: '/submissions/:submissionId/processing-status', method: 'patch',
+        body: { processingStatus: 'completed' }, when: (row, context) => context.admin && openStatus(row),
+        confirmation: 'Se cerrará la tramitación y se conservará el expediente.' },
+    ],
+  }),
+  { key: 'assignment', title: 'Asignaciones de revisión', path: '/gestion/envios/:submissionId/asignaciones',
+    api: '/submissions/:submissionId/reviews', ...admin, parent: 'submissions', fields: fields.ReviewAssignment,
+    columns: ['committeeMemberId', 'statusId', 'reviewedAt', 'outcomeId'], record: true, create: true, createLabel: 'Asignar integrante',
+    mayCreate: context => context.submission?.processingStatus === 'in_process' && Boolean(context.committeeId) },
+  { key: 'submission-reviews', title: 'Dictámenes del expediente', path: submission + '/dictamenes',
+    api: '/submissions/:submissionId/reviews', parent: 'submissions', scope: access.project, record: true,
+    columns: ['id', 'statusId', 'reviewedAt', 'outcomeId'] },
+  { key: 'submission-decisions', title: 'Historial de resoluciones', path: submission + '/resoluciones',
+    api: '/submissions/:submissionId/academic-decisions', parent: 'submissions', scope: access.project, record: true,
+    columns: ['id', 'statusId', 'decidedAt', 'rationale'] },
+  { key: 'committees', title: 'Comités', path: '/gestion/comites', api: '/committees', idKey: 'committeeId', ...admin,
+    fields: fields.Committees, columns: ['name', 'academicProgramId', 'startsOn', 'endsOn', 'isActive'],
+    filters: [search, reference('academicProgramId', 'Programa académico', 'academic-programs'), ...adminFilter],
+    record: true, create: true, edit: true, remove: true, restore: true,
+    links: [{ label: 'Integrantes del comité', to: '/gestion/comites/:committeeId/integrantes' }] },
+  { key: 'committee-members', title: 'Integrantes del comité', path: '/gestion/comites/:committeeId/integrantes',
+    api: '/committees/:committeeId/members', ...admin, parent: 'committees', fields: fields.CommitteesMembers,
+    columns: ['userId', 'committeeRoleId', 'startsOn', 'endsOn'], record: true, create: true, edit: true },
+  { key: 'reviews', title: 'Dictámenes asignados', path: '/revisiones', api: '/reviews/assigned', idKey: 'reviewId', record: true,
+    scope: access.review, manage: 'review', detailPath: '/revisiones/:submissionId/:reviewId',
+    detailApi: '/submissions/:submissionId/reviews/:reviewId', rowParams: row => ({ submissionId: row.submissionId }),
+    columns: ['title', 'referenceCode', 'submittedAt', 'versionNumber', 'processingStatus'],
+    filters: [reference('callId', 'Convocatoria', 'calls'), reference('statusId', 'Estado del dictamen', 'review-statuses')],
+    blocks: frozen,
+    actions: [
+      { label: 'Guardar borrador', api: '/reviews/:reviewId', method: 'put', fields: fields.ReviewDraft, useRecord: true },
+      { label: 'Cambiar estado', api: '/reviews/:reviewId/status', method: 'patch', fields: fields.ReviewStatus },
+      { label: 'Finalizar dictamen', api: '/reviews/:reviewId/complete', method: 'post', fields: fields.CompleteReview, useRecord: true,
+        confirmation: 'El dictamen quedará cerrado y solo podrá consultarse.' },
+    ], rowWritable: (row, context) => !row.reviewedAt && context.snapshotProcessingStatus === 'in_process' },
+  { key: 'decisions', title: 'Resoluciones académicas', path: '/resoluciones', api: '/submissions/for-decision',
+    idKey: 'submissionId', scope: access.decision, manage: 'decision', record: true,
+    detailPath: '/resoluciones/:projectId/:submissionId', detailApi: '/projects/:projectId/submissions/:submissionId',
+    rowParams: row => ({ projectId: row.projectId }), columns: ['title', 'referenceCode', 'submittedAt', 'processingStatus', 'currentDecisionStatusId'],
+    filters: [choice('processingStatus', 'Tramitación', processingChoices), integer('committeeId', 'Identificador del comité')],
+    blocks: [...frozen,
+      { title: 'Resolución vigente', api: '/submissions/:submissionId/academic-decisions/current' },
+      { title: 'Historial de resoluciones', api: '/submissions/:submissionId/academic-decisions',
+        columns: ['id', 'statusId', 'rationale', 'decidedAt', 'documentId'] },
+      { title: 'Dictámenes visibles', api: '/submissions/:submissionId/reviews', columns: ['id', 'statusId', 'outcomeId', 'reviewedAt'] },
+    ],
+    links: [{ label: 'Oficios y archivos del proyecto', to: project + '/documentos', scope: access.project }],
+    actions: [{ label: 'Registrar resolución o rectificación', method: 'post',
+      api: '/submissions/:submissionId/academic-decisions', fields: fields.Decision,
+      confirmation: 'La resolución y el oficio se agregarán al historial del expediente.', decision: true }],
+  },
+]

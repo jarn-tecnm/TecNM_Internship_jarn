@@ -1,16 +1,18 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { researchRoutes } from '@/features/research/resources'
+import { allows } from '@/features/research/shared/resources'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/dashboard' },
+    { path: '/', redirect: '/convocatorias' },
     { path: '/auth/login', component: () => import('@/views/auth/AccessView.vue'), meta: { isPublic: true, title: 'Acceso institucional' } },
     { path: '/auth/error', component: () => import('@/views/auth/AccessView.vue'), meta: { isPublic: true, title: 'No se pudo completar el acceso' } },
     { path: '/auth/pending', component: () => import('@/views/auth/AccessView.vue'), meta: { requiresAuth: true, pending: true, title: 'Permisos pendientes' } },
     { path: '/forbidden', component: () => import('@/views/auth/AccessView.vue'), meta: { requiresAuth: true, title: 'Acceso no autorizado' } },
     { path: '/dashboard', component: () => import('@/views/auth/ResearchHomeView.vue'), meta: { requiresAuth: true, title: 'Investigación' } },
-    { path: '/document-templates', component: () => import('@/views/auth/TemplateListView.vue'), meta: { requiresAuth: true, role: 'administrator', title: 'Plantillas de Investigación' } },
+    ...researchRoutes,
     { path: '/:pathMatch(.*)*', component: () => import('@/views/auth/NotFoundView.vue'), meta: { isPublic: true, title: 'Página no disponible' } },
   ],
   scrollBehavior: () => ({ top: 0 }),
@@ -24,7 +26,7 @@ router.beforeEach(async to => {
   if (auth.status === 'unavailable') return { path: '/auth/login', query: { reason: 'unavailable', redirect: to.fullPath } }
   if (!auth.isAuthenticated) return { path: '/auth/login', query: { redirect: to.fullPath } }
   if (auth.status === 'pending_permissions' && !to.meta.pending) return '/auth/pending'
-  if (to.meta.role && !auth.hasRole(to.meta.role)) return '/forbidden'
+  if (!allows(auth, to.meta.researchAccess)) return '/forbidden'
   return true
 })
 router.afterEach(to => { document.title = `${to.meta.title || 'Investigación'} · TecNM Monclova` })

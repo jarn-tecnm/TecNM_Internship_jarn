@@ -6,6 +6,7 @@ import App from './App.vue'
 // Estilos globales institucionales TecNM
 import '@/assets/css/tecnm-theme.css'
 import '@/assets/css/main.css'
+import '@/assets/css/research.css'
 
 const app = createApp(App)
 const pinia = createPinia()

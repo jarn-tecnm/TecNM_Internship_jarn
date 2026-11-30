@@ -14,6 +14,7 @@ export function useConfirm() {
     okText = 'Aceptar',
     cancelText = 'Cancelar',
   } = {}) {
+    resolvePromise?.(false)
     confirmTitle.value = title
     confirmMessage.value = message
     confirmOkText.value = okText
@@ -25,15 +26,15 @@ export function useConfirm() {
     })
   }
 
-  function handleOk() {
+  function finish(result) {
+    const resolve = resolvePromise
+    resolvePromise = null
     isVisible.value = false
-    if (resolvePromise) resolvePromise(true)
+    resolve?.(result)
   }
 
-  function handleCancel() {
-    isVisible.value = false
-    if (resolvePromise) resolvePromise(false)
-  }
+  const handleOk = () => finish(true)
+  const handleCancel = () => finish(false)
 
   return {
     isVisible,

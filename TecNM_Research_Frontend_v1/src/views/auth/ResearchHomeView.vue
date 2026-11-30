@@ -1,9 +1,12 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { adminLinks, workLinks } from '@/features/research/resources'
+import { visibleLinks } from '@/features/research/shared/resources'
 import { useConfirm } from '@/composables/useConfirm'
 const auth = useAuthStore(), { confirm } = useConfirm()
 const error = ref(''), busy = ref(false)
+const shortcuts = computed(() => visibleLinks(workLinks, {}, auth))
 async function closeAll() {
   if (!await confirm({ title: 'Cerrar sesiones de Investigación', message: 'Se cerrarán tus sesiones de este módulo en todos los dispositivos. LoginControl y los otros módulos permanecerán abiertos.' })) return
   busy.value = true
@@ -16,13 +19,18 @@ async function closeAll() {
   <section class="tecnm-card research-access">
     <h1>Investigación · TecNM Monclova</h1>
     <p>Bienvenido, {{ auth.userDisplayName }}.</p>
-    <p>Tu identidad institucional fue verificada. Las operaciones disponibles dependen de tus permisos locales.</p>
     <p v-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">{{ error }}</p>
     <p>Roles: {{ auth.roleLabel }}</p>
     <p v-if="auth.session">Vencimiento absoluto: {{ new Date(auth.session.expiresAt).toLocaleString('es-MX') }}</p>
     <div class="research-actions">
-      <router-link v-if="auth.isAdmin" class="tecnm-btn tecnm-btn-primary" to="/document-templates">Consultar plantillas</router-link>
+      <router-link v-for="item in shortcuts" :key="item.to" class="tecnm-btn tecnm-btn-primary" :to="item.to">{{ item.label }}</router-link>
       <button class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="closeAll">Cerrar mis sesiones de Investigación</button>
     </div>
+    <section v-if="auth.isAdmin" class="research-block">
+      <h2>Gestión</h2>
+      <nav class="research-section-nav" aria-label="Gestión de Investigación">
+        <router-link v-for="item in adminLinks" :key="item.to" :to="item.to">{{ item.label }}</router-link>
+      </nav>
+    </section>
   </section>
 </template>

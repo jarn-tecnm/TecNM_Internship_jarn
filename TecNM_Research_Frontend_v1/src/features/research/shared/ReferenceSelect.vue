@@ -1,0 +1,86 @@
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { formatValue, optionLabel, referenceSource } from './fields'
+import { errorMessage, isCanceled, read } from './researchApi'
+
+const props = defineProps({
+  modelValue: [String, Number], id: String, source: String, context: Object,
+  choices: Object, required: Boolean, invalid: Boolean, description: String,
+})
+const emit = defineEmits(['update:modelValue'])
+const source = computed(() => props.source ? referenceSource(props.source, props.context || {}) : null)
+const query = ref('')
+const term = ref('')
+const page = ref(1)
+const more = ref(false)
+const loading = ref(false)
+const error = ref('')
+const options = ref([])
+const known = ref({})
+
+watch([source, term, page], async ([config, search, number], previous, onCleanup) => {
+  if (config !== previous?.[0]) known.value = {}
+  if (number === 1) options.value = []
+  error.value = ''
+  more.value = false
+  if (!config?.path) {
+    options.value = config?.items || []
+    loading.value = false
+    return
+  }
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  loading.value = true
+  try {
+    const data = await read(config.path, { search: search || undefined, pageNumber: number, pageSize: 30, ...config.params }, controller.signal)
+    if (controller.signal.aborted) return
+    const items = (Array.isArray(data) ? data : data?.items || [])
+      .filter(row => row.isActive !== false && !row.deletedAt && (!config.excludedCode || row.code !== config.excludedCode))
+      .map(row => config.valueKey ? { ...row, id: row[config.valueKey] } : row)
+    options.value = [...new Map([...(number === 1 ? [] : options.value), ...items].map(row => [row.id, row])).values()]
+    for (const row of items) known.value[String(row.id)] = row
+    more.value = Boolean(data?.hasNextPage)
+  } catch (cause) {
+    if (!controller.signal.aborted && !isCanceled(cause)) error.value = errorMessage(cause)
+  } finally {
+    if (!controller.signal.aborted) loading.value = false
+  }
+}, { immediate: true })
+
+const pinned = computed(() => props.modelValue !== '' && props.modelValue != null &&
+  !options.value.some(row => String(row.id) === String(props.modelValue)))
+const knownLabel = computed(() => {
+  const knownRow = known.value[String(props.modelValue)]
+  return knownRow ? optionLabel(knownRow) : 'Referencia actual (' + props.modelValue + ')'
+})
+function searchOptions() {
+  page.value = 1
+  term.value = query.value.trim()
+}
+</script>
+
+<template>
+  <select :id="id" :value="modelValue" :required="required" :disabled="Boolean(props.source && !source)"
+    :aria-invalid="invalid || undefined" :aria-describedby="description" @change="emit('update:modelValue', $event.target.value)">
+    <option value="">{{ required ? 'Seleccionar' : 'Sin selección' }}</option>
+    <template v-if="choices">
+      <option v-for="(label, value) in choices" :key="value" :value="value">{{ label }}</option>
+    </template>
+    <template v-else>
+      <option v-if="pinned" :value="modelValue">{{ knownLabel }}</option>
+      <option v-for="row in options" :key="row.id" :value="row.id">
+        {{ optionLabel(row) }}{{ row.closesAt ? ' · Cierra ' + formatValue(row.closesAt, 'closesAt') : '' }}
+      </option>
+    </template>
+  </select>
+  <div v-if="source?.path && !source.path.endsWith('/options') || source?.path?.startsWith('/reference-data/')"
+    class="research-option-search">
+    <input v-model="query" type="search" aria-label="Buscar opciones" placeholder="Buscar opciones" @keydown.enter.prevent="searchOptions">
+    <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="searchOptions">Buscar</button>
+    <button v-if="more" type="button" class="tecnm-btn tecnm-btn-secondary" @click="page++">Más opciones</button>
+  </div>
+  <small v-if="props.source && !source">Este selector requiere una lectura autorizada para tu cuenta.</small>
+  <small v-else-if="loading" role="status">Cargando opciones…</small>
+  <small v-else-if="error" role="alert">{{ error }}</small>
+  <small v-else-if="source && options.length === 0">Sin opciones disponibles.</small>
+</template>

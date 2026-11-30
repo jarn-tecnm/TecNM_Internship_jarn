@@ -1,0 +1,40 @@
+<script setup>
+import { useId } from 'vue'
+import ReferenceSelect from './ReferenceSelect.vue'
+import { documentTypes } from './researchApi'
+
+const props = defineProps({
+  fields: Array, values: Object, context: Object,
+  errors: { type: Object, default: () => ({}) }, groups: { type: Object, default: () => ({}) },
+  prefix: { type: String, default: '' },
+})
+const uid = useId()
+const inputId = key => uid + '-' + key
+const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
+</script>
+
+<template>
+  <div class="research-form-grid">
+    <template v-for="[key, label, type, options = {}] in fields" :key="key">
+      <fieldset v-if="type === 'group'" class="research-field-full">
+        <legend>{{ label }}</legend>
+        <ResearchFields :fields="groups[key]" :values="values[key]" :context="context" :errors="errors" :prefix="prefix + key + '.'" />
+      </fieldset>
+      <div v-else class="research-field" :class="{ 'research-field-full': type === 'textarea' }">
+        <label :for="inputId(key)">{{ label }}<span v-if="options.required" aria-hidden="true"> *</span></label>
+        <ReferenceSelect v-if="type === 'select'" v-model="values[key]" :id="inputId(key)" :choices="options.choices"
+          :source="options.source" :context="context" :required="options.required" :invalid="Boolean(feedback(key))"
+          :description="feedback(key) ? inputId(key) + '-feedback' : undefined" />
+        <textarea v-else-if="type === 'textarea'" v-model="values[key]" :id="inputId(key)" rows="3" :required="options.required"
+          :maxlength="options.maxLength" :aria-invalid="Boolean(feedback(key)) || undefined" :aria-describedby="feedback(key) ? inputId(key) + '-feedback' : undefined" />
+        <input v-else-if="type === 'checkbox'" v-model="values[key]" type="checkbox" :id="inputId(key)">
+        <input v-else-if="type === 'file'" :id="inputId(key)" type="file" :accept="options.accept || documentTypes"
+          :required="options.required && !values[key]" @change="values[key] = $event.target.files[0] || null">
+        <input v-else v-model="values[key]" :type="type" :id="inputId(key)" :required="options.required"
+          :maxlength="options.maxLength" :min="options.min" :max="options.max" :step="options.step"
+          :aria-invalid="Boolean(feedback(key)) || undefined" :aria-describedby="feedback(key) ? inputId(key) + '-feedback' : undefined">
+        <small v-if="feedback(key)" :id="inputId(key) + '-feedback'" class="research-field-error">{{ feedback(key) }}</small>
+      </div>
+    </template>
+  </div>
+</template>

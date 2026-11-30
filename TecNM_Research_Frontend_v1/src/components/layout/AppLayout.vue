@@ -3,6 +3,7 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AppHeader from '@/components/layout/AppHeader.vue'
+import ResearchNavigation from '@/features/research/ResearchNavigation.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
@@ -21,7 +22,7 @@ async function check() {
 }
 async function unauthorized() {
   clearTimeout(timer); auth.clear(); expired.value = true
-  if (route.path !== '/auth/login') await router.replace({ path: '/auth/login', query: { redirect: route.fullPath } })
+  if (route.meta.requiresAuth) await router.replace({ path: '/auth/login', query: { redirect: route.fullPath } })
 }
 onMounted(() => {
   document.addEventListener('visibilitychange', check)
@@ -33,11 +34,11 @@ onUnmounted(() => { clearTimeout(timer); document.removeEventListener('visibilit
 <template>
   <div class="tecnm-page-layout">
     <AppHeader />
-    <nav v-if="auth.isAuthenticated" class="research-navigation" aria-label="Investigación"><router-link to="/dashboard">Inicio</router-link><router-link v-if="auth.isAdmin" to="/document-templates">Plantillas</router-link></nav>
+    <ResearchNavigation />
     <main class="tecnm-main-content"><div class="tecnm-container">
       <p v-if="expired && auth.status === 'anonymous'" class="tecnm-alert tecnm-alert-warning" role="status">Tu sesión de Investigación venció. Puedes volver a ingresar desde el portal.</p>
       <p v-if="auth.status === 'unavailable'" class="tecnm-alert tecnm-alert-warning" role="alert">{{ auth.error }}</p>
-      <router-view v-if="route.meta.isPublic || auth.status === 'authenticated' || (route.meta.pending && auth.status === 'pending_permissions')" />
+      <router-view :key="route.path" v-if="route.meta.isPublic || (auth.user && ['loading', 'unavailable'].includes(auth.status)) || auth.status === 'authenticated' || (route.meta.pending && auth.status === 'pending_permissions')" />
       <p v-else role="status">Comprobando acceso…</p>
     </div></main>
     <AppFooter /><ConfirmModal />
