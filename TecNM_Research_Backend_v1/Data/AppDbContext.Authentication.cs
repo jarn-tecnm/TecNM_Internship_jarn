@@ -9,9 +9,9 @@ public partial class AppDbContext
 {
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
-        // El instalador define IsActive SIN comillas: PostgreSQL lo almacena como isactive.
+        // El esquema de Research usa is_active en tablas y vistas.
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
-            if (entity.FindProperty("IsActive") is { } active) active.SetColumnName("isactive");
+            if (entity.FindProperty("IsActive") is { } active) active.SetColumnName("is_active");
         Map<LoginAttempt>(modelBuilder, "login_attempts");
         Map<UserSession>(modelBuilder, "user_sessions");
         Map<AuthEvent>(modelBuilder, "auth_events");

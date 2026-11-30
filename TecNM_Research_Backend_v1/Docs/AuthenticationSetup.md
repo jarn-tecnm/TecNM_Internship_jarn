@@ -12,7 +12,7 @@ Aplicar SOLO `Docs/DataBase/Migrations/20261113_research_logincontrol_tables.sql
 
 `install_tecnm_research_db.sql` es un instalador de desarrollo DESTRUCTIVO preexistente: recrea la base y contiene datos demo. Solo para una base nueva/descartable; ahora incluye las tres tablas antes de RESET ROLE para preservar propietario. Nunca utilizar ese instalador para actualizar una base existente.
 
-El instalador define IsActive sin comillas, que PostgreSQL almacena como isactive. Se corrigió ese mapeo en AppDbContext.Authentication.cs sin modificar el scaffold generado. Si una base desplegada utiliza columnas realmente entrecomilladas "IsActive", alinear explícitamente el esquema/mapeo antes de desplegar; readiness no sustituye ese inventario.
+El esquema de Research usa is_active en tablas y vistas. El instalador y el mapeo de EF Core en AppDbContext.Authentication.cs usan ese nombre. Si una base creada con un instalador anterior aún tiene isactive, comprueba su esquema antes de actualizarla y conserva sus datos.
 
 ## Acceso de pruebas sin LoginControl
 
