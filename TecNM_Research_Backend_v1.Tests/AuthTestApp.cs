@@ -43,6 +43,9 @@ public sealed class FakeLoginControl : HttpMessageHandler
 public sealed class AuthTestApp : WebApplicationFactory<Program>
 {
     public bool EnableLoginControl { get; init; } = true;
+    public bool EnableLocalLogin { get; init; }
+    public string TestEnvironment { get; init; } = "Development";
+    public IResearchAuthMail? Mail { get; init; }
     public bool EnableStatusChanges { get; set; }
     public bool DisableRateLimit { get; set; } = true;
     public readonly TestClock Clock = new();
@@ -65,10 +68,12 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
         var connection = new Npgsql.NpgsqlConnectionStringBuilder(Connection);
         if (connection.Database?.EndsWith("_isolated", StringComparison.Ordinal) != true)
             throw new InvalidOperationException("Las pruebas rechazan bases que no terminen en _isolated.");
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(TestEnvironment);
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] = Connection, ["AllowedHosts"] = "*",
+            ["ResearchLocalLogin:Enabled"] = EnableLocalLogin.ToString(),
+            ["ResearchMail:Host"] = "smtp.example.invalid", ["ResearchMail:From"] = "research@example.invalid",
             ["ResearchWorkflow:EnableStatusChanges"] = EnableStatusChanges.ToString(),
             ["LoginControl:Enabled"] = EnableLoginControl.ToString(), ["LoginControl:PortalUrl"] = "https://logincontrol.test/",
             ["LoginControl:AuthorizeUrl"] = "https://logincontrol.test/api/modules/authorize",
@@ -78,6 +83,11 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
+            if (Mail is not null)
+            {
+                services.RemoveAll<IResearchAuthMail>();
+                services.AddSingleton<IResearchAuthMail>(Mail);
+            }
             services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(Clock);
             services.AddHttpClient<LoginControlClient>().ConfigurePrimaryHttpMessageHandler(() => Central);
             // Los límites se verifican en pruebas específicas; evitar interferencia entre casos funcionales.

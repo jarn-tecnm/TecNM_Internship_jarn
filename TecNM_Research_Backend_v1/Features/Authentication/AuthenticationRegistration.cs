@@ -30,7 +30,19 @@ public static class AuthenticationRegistration
             throw new InvalidOperationException("Configura ResearchAccess:DataProtectionKeysPath para persistir las claves de cookies.");
         var protection = services.AddDataProtection().SetApplicationName("TecNM.Research");
         if (!string.IsNullOrWhiteSpace(keys)) protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
-        services.AddSingleton(new DevelopmentLoginSettings(environment));
+        var development = new DevelopmentLoginSettings(environment);
+        var transport = new ResearchTransport(environment, Options.Create(local));
+        services.AddSingleton(development);
+        services.AddSingleton(transport);
+        services.AddOptions<ResearchMailOptions>().Bind(configuration.GetSection("ResearchMail"));
+        services.AddOptions<LocalLoginOptions>().Bind(configuration.GetSection("ResearchLocalLogin"))
+            .Validate(o => !o.Enabled || (!development.Enabled &&
+                (configuration.GetSection("ResearchMail").Get<ResearchMailOptions>()?.IsConfigured() ?? false)),
+                "ResearchLocalLogin requiere configurar ResearchMail y deshabilitar ResearchTestLogin.")
+            .ValidateOnStart();
+        services.AddSingleton<LocalPassword>();
+        services.AddScoped<LocalAccounts>();
+        services.AddScoped<IResearchAuthMail, ResearchAuthMail>();
         services.AddSingleton(TimeProvider.System);
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentActor, HttpCurrentActor>();
@@ -46,14 +58,14 @@ public static class AuthenticationRegistration
         services.AddAntiforgery(o =>
         {
             o.HeaderName = "X-CSRF-TOKEN";
-            o.Cookie.Name = "__Host-Research.Antiforgery";
-            o.Cookie.HttpOnly = true; o.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            o.Cookie.Name = transport.CsrfCookie;
+            o.Cookie.HttpOnly = true; o.Cookie.SecurePolicy = transport.SecurePolicy;
             o.Cookie.SameSite = SameSiteMode.Lax; o.Cookie.Path = "/";
         });
         services.AddAuthentication(AccessCookies.Scheme).AddCookie(AccessCookies.Scheme, o =>
         {
-            o.Cookie.Name = AccessCookies.Session; o.Cookie.Path = "/"; o.Cookie.HttpOnly = true;
-            o.Cookie.SecurePolicy = CookieSecurePolicy.Always; o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.Name = transport.SessionCookie; o.Cookie.Path = "/"; o.Cookie.HttpOnly = true;
+            o.Cookie.SecurePolicy = transport.SecurePolicy; o.Cookie.SameSite = SameSiteMode.Lax;
             o.SlidingExpiration = false; o.ExpireTimeSpan = TimeSpan.FromMinutes(local.LocalSessionAbsoluteMinutes);
             o.EventsType = typeof(ResearchCookieEvents);
         });
@@ -97,7 +109,7 @@ public sealed class ResearchCookieEvents(LocalSessions sessions) : CookieAuthent
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
         var session = context.Principal is null ? null : await sessions.ValidateAsync(context.Principal, context.HttpContext.RequestAborted);
-        if (session is null) { context.RejectPrincipal(); context.Response.Cookies.Delete(AccessCookies.Session, AccessCookies.Options()); }
+        if (session is null) { context.RejectPrincipal(); context.Response.Cookies.Delete(context.Options.Cookie.Name!, context.Options.Cookie.Build(context.HttpContext)); }
         else context.HttpContext.Items[typeof(UserSession)] = session;
     }
     public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)
@@ -136,6 +148,7 @@ public static class SecurityProblems
             "authentication_required" => "Se requiere una sesión válida de Investigación.",
             "permission_denied" => "No tienes permiso para esta operación.",
             "invalid_credentials" => "Usuario o contraseña incorrectos.",
+            "invalid_local_challenge" => "El código o enlace es incorrecto, venció o ya fue utilizado.",
             "account_switch_required" => "Cierra la sesión actual antes de cambiar de cuenta.",
             "local_account_disabled" => "La cuenta de pruebas no está habilitada.",
             "administrator_role_unavailable" => "Falta un rol administrator activo en la base de Investigación.",

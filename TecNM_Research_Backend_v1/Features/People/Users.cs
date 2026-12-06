@@ -12,7 +12,8 @@ namespace TecNM.Research.Features.People;
 
 [ApiController]
 [Route("api/v1")]
-public sealed class UsersController(AppDbContext db, ICurrentActor actor, ResearchAccessProfile access, IConfiguration configuration, DevelopmentLoginSettings development, IOptions<LoginControlOptions> central, TimeProvider clock)
+public sealed class UsersController(AppDbContext db, ICurrentActor actor, ResearchAccessProfile access, IConfiguration configuration, DevelopmentLoginSettings development, IOptions<LoginControlOptions> central, TimeProvider clock,
+    IOptions<LocalLoginOptions> localLogin, LocalAccounts accounts)
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<Users, UserDirectoryEntry>> DirectoryEntry = u =>
@@ -26,7 +27,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> Capabilities(CancellationToken ct)
     {
         await RequireAdministrator(ct);
-        return Ok(new { temporaryAccounts = TemporaryAccounts, manageRoles = TemporaryAccounts ||
+        return Ok(new { temporaryAccounts = TemporaryAccounts, localAccounts = localLogin.Value.Enabled, manageRoles = TemporaryAccounts || localLogin.Value.Enabled ||
             configuration.GetValue<bool>("ResearchAccess:ManageRoleAssignments") });
     }
 
@@ -63,14 +64,14 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> Create(ManageUserRequest request, CancellationToken ct)
     {
         await RequireAdministrator(ct);
-        if (!TemporaryAccounts) throw new ApiFault(403, "El alta local está disponible en las pruebas de usuarios.");
+        if (!TemporaryAccounts && !localLogin.Value.Enabled) throw new ApiFault(403, "El alta local no está habilitada.");
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         await DevelopmentLoginSettings.LockAccountsAsync(Db, ct);
         var email = await UniqueEmailAsync(request.Email, null, ct);
         var roles = await ValidateRolesAsync(request.RoleIds, ct);
         var user = new Users
         {
-            IdentityProvider = DevelopmentLoginSettings.IdentityProvider,
+            IdentityProvider = localLogin.Value.Enabled ? LocalAccounts.Provider : DevelopmentLoginSettings.IdentityProvider,
             ExternalSubject = Guid.NewGuid().ToString("D"),
             GivenName = request.GivenName.Trim(), FamilyName = request.FamilyName.Trim(),
             Email = email, IsActive = request.IsActive!.Value
@@ -92,6 +93,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         await DevelopmentLoginSettings.LockAccountsAsync(Db, ct);
         var user = await EditableUserAsync(id, ct);
+        if (localLogin.Value.Enabled) await accounts.LockAsync(id, ct);
         var oldEmail = user.Email;
         user.Email = await UniqueEmailAsync(request.Email, id, ct);
         user.GivenName = request.GivenName.Trim();
@@ -103,7 +105,11 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
             await ApplyRolesAsync(id, await ValidateRolesAsync(request.RoleIds, ct), ct);
         }
         if (!user.IsActive || !string.Equals(oldEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+        {
             await RevokeSessionsAsync(id, "account_updated", false, ct);
+            if (localLogin.Value.Enabled)
+                await Db.Set<LocalAccessChallenge>().Where(c => c.UserId == id).ExecuteDeleteAsync(ct);
+        }
         await Save(user, "update", null, ct);
         await tx.CommitAsync(ct);
         return Ok(await DirectoryAsync(id, ct));
@@ -116,8 +122,14 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         await DevelopmentLoginSettings.LockAccountsAsync(Db, ct);
         var user = await EditableUserAsync(id, ct);
+        if (localLogin.Value.Enabled) await accounts.LockAsync(id, ct);
         user.IsActive = request.IsActive!.Value;
-        if (!user.IsActive) await RevokeSessionsAsync(id, "local_account_disabled", false, ct);
+        if (!user.IsActive)
+        {
+            await RevokeSessionsAsync(id, "local_account_disabled", false, ct);
+            if (localLogin.Value.Enabled)
+                await Db.Set<LocalAccessChallenge>().Where(c => c.UserId == id).ExecuteDeleteAsync(ct);
+        }
         await Save(user, user.IsActive ? "activate" : "deactivate", null, ct);
         await tx.CommitAsync(ct);
         return NoContent();
@@ -127,7 +139,16 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> ResetPassword(long id, CancellationToken ct)
     {
         await RequireAdministrator(ct);
-        if (!TemporaryAccounts) throw new ApiFault(403, "El restablecimiento está disponible en las pruebas de usuarios.");
+        if (localLogin.Value.Enabled)
+        {
+            var target = await EditableUserAsync(id, ct);
+            if (target.IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
+                target.ExternalSubject == DevelopmentLoginSettings.BootstrapSubject)
+                throw new ApiFault(409, "La cuenta administradora de pruebas se gestiona por separado.");
+            await accounts.SendPasswordLinkAsync(id, ct);
+            return NoContent();
+        }
+        if (!TemporaryAccounts) throw new ApiFault(403, "El restablecimiento de contraseña no está habilitado.");
         await using var tx = await Db.Database.BeginTransactionAsync(ct);
         await DevelopmentLoginSettings.LockAccountsAsync(Db, ct);
         var user = await EditableUserAsync(id, ct);
@@ -205,7 +226,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     {
         var now = clock.GetUtcNow().UtcDateTime;
         return Db.Set<UserSession>().Where(s => s.UserId == id && s.RevokedAt == null &&
-            (!onlyDevelopment || s.SourceAttemptId == null))
+            (!onlyDevelopment || (s.SourceAttemptId == null && !s.PasswordAuthenticated)))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now).SetProperty(x => x.RevokedReason, reason), ct);
     }
 
@@ -222,6 +243,8 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> Assign(long id, AssignRoleRequest request, CancellationToken ct)
     {
         await RequireRoleManagement(id, ct);
+        await using var tx = await Db.Database.BeginTransactionAsync(ct);
+        if (localLogin.Value.Enabled) await accounts.LockAsync(id, ct);
         if (!await Db.Users.AnyAsync(u => u.Id == id && u.IsActive && u.DeletedAt == null, ct))
             throw new ApiFault(404, "Usuario no disponible.");
         var role = await Db.CRoles.AsNoTracking().SingleOrDefaultAsync(r => r.Id == request.RoleId && r.IsActive && r.DeletedAt == null, ct)
@@ -234,6 +257,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
             throw new ApiFault(403, "El rol incluye permisos que no puedes asignar.");
         var assignment = new UsersRoles { UserId = id, RoleId = role.Id, IsActive = true };
         await Insert(assignment, null, ct);
+        await tx.CommitAsync(ct);
         return CreatedAtAction(nameof(Role), new { id, assignmentId = assignment.Id },
             new { assignment.Id, assignment.UserId, assignment.RoleId, role.Code });
     }
@@ -250,17 +274,20 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     public async Task<IActionResult> Revoke(long id, long assignmentId, CancellationToken ct)
     {
         await RequireRoleManagement(id, ct);
+        await using var tx = await Db.Database.BeginTransactionAsync(ct);
+        if (localLogin.Value.Enabled) await accounts.LockAsync(id, ct);
         var assignment = await Find(Db.UsersRoles.Include(r => r.Role).Where(r => r.UserId == id), assignmentId, ct);
         if (assignment.Role.Code == "administrator") throw new ApiFault(403, "Usa el procedimiento institucional para revocar administradores.");
         RecordActions.Delete(assignment, ActorId);
         await Save(assignment, "revoke_role", null, ct);
+        await tx.CommitAsync(ct);
         return NoContent();
     }
 
     private async Task RequireRoleManagement(long targetId, CancellationToken ct)
     {
         await RequireAdministrator(ct);
-        if ((!TemporaryAccounts && !configuration.GetValue<bool>("ResearchAccess:ManageRoleAssignments")) || targetId == ActorId)
+        if ((!TemporaryAccounts && !localLogin.Value.Enabled && !configuration.GetValue<bool>("ResearchAccess:ManageRoleAssignments")) || targetId == ActorId)
             throw new ApiFault(403, "La operación de asignación de roles no está habilitada para este usuario.");
     }
 

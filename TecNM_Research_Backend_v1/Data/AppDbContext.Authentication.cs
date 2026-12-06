@@ -15,6 +15,13 @@ public partial class AppDbContext
         Map<LoginAttempt>(modelBuilder, "login_attempts");
         Map<UserSession>(modelBuilder, "user_sessions");
         Map<AuthEvent>(modelBuilder, "auth_events");
+        Map<LocalCredential>(modelBuilder, "local_credentials");
+        Map<LocalAccessChallenge>(modelBuilder, "local_access_challenges");
+        modelBuilder.Entity<LocalCredential>().Property(x => x.Id).ValueGeneratedNever();
+        modelBuilder.Entity<LocalCredential>().HasOne<Users>().WithOne().HasForeignKey<LocalCredential>(x => x.Id);
+        modelBuilder.Entity<LocalAccessChallenge>().HasOne<Users>().WithMany().HasForeignKey(x => x.UserId);
+        modelBuilder.Entity<LocalAccessChallenge>().HasIndex(x => new { x.UserId, x.Purpose }).IsUnique();
+        modelBuilder.Entity<LocalAccessChallenge>().HasIndex(x => x.ExpiresAt);
         modelBuilder.Entity<LoginAttempt>().HasIndex(x => x.StateHash).IsUnique();
         modelBuilder.Entity<LoginAttempt>().HasOne<Users>().WithMany().HasForeignKey(x => x.InitiatingUserId).OnDelete(DeleteBehavior.Restrict);
         modelBuilder.Entity<LoginAttempt>().HasOne<Users>().WithMany().HasForeignKey(x => x.ResolvedUserId).OnDelete(DeleteBehavior.Restrict);

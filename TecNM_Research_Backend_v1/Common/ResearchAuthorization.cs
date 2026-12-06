@@ -27,7 +27,7 @@ public sealed class ResearchAccessProfile(AppDbContext db, ICurrentActor actor, 
             && x.Role.IsActive && x.Role.DeletedAt == null);
         var roles = await assignments.Select(x => x.Role.Code).Distinct().OrderBy(x => x).ToArrayAsync(ct);
         var activePermissions = db.CPermissions.AsNoTracking().Where(permission => permission.IsActive && permission.DeletedAt == null);
-        var isTestAdministrator = http.HttpContext?.Items[typeof(UserSession)] is UserSession { SourceAttemptId: null }
+        var isTestAdministrator = http.HttpContext?.Items[typeof(UserSession)] is UserSession { SourceAttemptId: null, PasswordAuthenticated: false }
             && roles.Contains("administrator", StringComparer.Ordinal);
         if (!isTestAdministrator)
         {

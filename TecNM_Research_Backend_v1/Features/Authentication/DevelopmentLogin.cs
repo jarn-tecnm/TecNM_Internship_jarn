@@ -74,10 +74,12 @@ public sealed record DevelopmentLoginRequest(
 [Route("api/v1/session")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class DevelopmentLoginController(DevelopmentLoginSettings settings, IOptions<LoginControlOptions> central,
-    AppDbContext db, LocalSessions sessions, ICurrentActor actor, AuthEvents events, TimeProvider clock) : ControllerBase
+    AppDbContext db, LocalSessions sessions, ICurrentActor actor, AuthEvents events, TimeProvider clock,
+    IOptions<LocalLoginOptions> localLogin) : ControllerBase
 {
     [HttpGet("options")]
-    public IActionResult Options() => Ok(new { loginControlEnabled = central.Value.Enabled, testLoginEnabled = settings.Enabled, testUserAccountsEnabled = settings.AllowsUserAccounts(HttpContext, central.Value) });
+    public IActionResult Options() => Ok(new { loginControlEnabled = central.Value.Enabled, localLoginEnabled = localLogin.Value.Enabled,
+        testLoginEnabled = settings.Enabled, testUserAccountsEnabled = settings.AllowsUserAccounts(HttpContext, central.Value) });
 
     [HttpPost("test-login")]
     [RequestSizeLimit(8192)]

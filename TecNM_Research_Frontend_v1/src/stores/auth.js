@@ -47,6 +47,18 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
     await refresh()
   }
+  async function loginLocally(username, password) {
+    const response = await apiClient.post('/v1/session/local-login', { username, password })
+    if (response.status === 202) return true
+    clear()
+    await refresh()
+    return false
+  }
+  async function verifyLocalCode(code) {
+    await apiClient.post('/v1/session/local-login/verify', { code })
+    clear()
+    await refresh()
+  }
   async function logout(all = false) {
     generation++; currentRequest = null
     status.value = user.value ? (roles.value.length ? 'authenticated' : 'pending_permissions') : 'anonymous'
@@ -62,5 +74,5 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.assign('/api/v1/session/start?returnUrl=' + encodeURIComponent(returnUrl))
   }
   return { status, user, session, error, roles, permissions, isAuthenticated, isAdmin, userDisplayName,
-    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginForTesting, logout, start }
+    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginForTesting, loginLocally, verifyLocalCode, logout, start }
 })

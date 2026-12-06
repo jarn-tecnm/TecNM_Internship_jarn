@@ -36,7 +36,7 @@ public sealed class AuthenticationRetentionOptions
     public int SecurityEventRetentionDays { get; set; } = 90;
 }
 
-public sealed class AuthenticationOptionsValidator(IOptions<ResearchAccessOptions> local) : IValidateOptions<LoginControlOptions>
+public sealed class AuthenticationOptionsValidator(IOptions<ResearchAccessOptions> local, ResearchTransport transport) : IValidateOptions<LoginControlOptions>
 {
     public ValidateOptionsResult Validate(string? name, LoginControlOptions o)
     {
@@ -49,8 +49,9 @@ public sealed class AuthenticationOptionsValidator(IOptions<ResearchAccessOption
             || a.IdentityProvider != "tecnm-logincontrol" || a.AssignRolesOnProvision
             || a.CallbackPath != AccessCookies.CallbackPath || !NavigationPaths.IsAllowed(a.DefaultReturnPath))
             return ValidateOptionsResult.Fail("Configuración local de autenticación inválida.");
-        if (!Https(a.PublicOrigin, out var origin) || origin.AbsolutePath != "/")
-            return ValidateOptionsResult.Fail("ResearchAccess:PublicOrigin debe ser un origen HTTPS.");
+        if ((!Https(a.PublicOrigin, out var origin) && (!transport.LocalHttp || o.Enabled))
+            || origin.AbsolutePath != "/" || origin.UserInfo.Length > 0 || origin.Query.Length > 0 || origin.Fragment.Length > 0)
+            return ValidateOptionsResult.Fail("ResearchAccess:PublicOrigin debe ser HTTPS, excepto en Development local sin LoginControl.");
         if (!o.Enabled) return ValidateOptionsResult.Success;
         if (!Https(o.PortalUrl, out var portal) || portal.AbsolutePath != "/"
             || !Https(o.AuthorizeUrl, out var authorize) || !Https(o.ExchangeUrl, out var exchange)

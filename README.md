@@ -1,5 +1,7 @@
 # Sistema de Residencias Profesionales TecNM v2
 
+Para el módulo de Investigación, consulta [Acceso local de Research](TecNM_Research_Backend_v1/README.md#acceso-local-de-research).
+
 Sistema integral web para la gestión, seguimiento, evaluación, dictaminación y expediente digital de Residencias Profesionales del Tecnológico Nacional de México (TecNM).
 
 ---

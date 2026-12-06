@@ -353,3 +353,64 @@ All tasks below are pending verification or implementation.
 - [ ] Verify coordinated database/file backup and restoration.
 - [ ] Complete acceptance testing with researchers, committee members, the Academic Subdirectorate, and administrators.
 - [ ] Update this README to distinguish delivered functionality from remaining work.
+
+## Acceso local de Research
+
+Research permite ingresar con el correo y la contraseña individual de una cuenta local. Los administradores, autoridades académicas, integrantes de comité y las cuentas con permisos de administración de catálogos, dictamen o resolución reciben también un código por correo. En producción el código por correo añade una verificación, con el nivel de seguridad del buzón. NIST no lo considera autenticación fuera de banda de alta confianza. La integración con el portal real de Login General queda pendiente.
+
+### Primera prueba en Windows
+
+1. En tu base existente de Research, aplica como propietario [20261206_research_local_access.sql](Docs/DataBase/Migrations/20261206_research_local_access.sql). No uses el instalador de una base nueva sobre tus datos actuales. Si la API conecta con otro rol, concédele `SELECT, INSERT, UPDATE, DELETE` sobre `access.local_credentials` y `access.local_access_challenges`, además de los permisos de autenticación existentes. Por ejemplo, para el rol de desarrollo:
+
+   ```sql
+   GRANT SELECT, INSERT, UPDATE, DELETE
+       ON access.local_credentials, access.local_access_challenges
+       TO tecnm_user_research;
+   ```
+
+2. Desde `TecNM_Research_Backend_v1`, guarda la configuración con **Administrar secretos de usuario** de Visual Studio o mediante `dotnet user-secrets`. Usa una contraseña de aplicación de Gmail, disponible cuando tu cuenta de Google tiene habilitada la verificación en dos pasos. Los correos salen de la cuenta configurada y llegan al correo de cada usuario de Research.
+
+   ```json
+   {
+     "ResearchLocalLogin:Enabled": true,
+     "ResearchMail:Host": "smtp.gmail.com",
+     "ResearchMail:Port": 587,
+     "ResearchMail:ImplicitTls": false,
+     "ResearchMail:From": "TU_CORREO@gmail.com",
+     "ResearchMail:Username": "TU_CORREO@gmail.com",
+     "ResearchMail:Password": "CONTRASEÑA_DE_APLICACION_DE_GOOGLE"
+   }
+   ```
+
+   Conserva tu `ConnectionStrings:DefaultConnection` de desarrollo si ya la configuraste. Si una terminal anterior tiene activado `ResearchTestLogin__Enabled`, desactívalo antes de arrancar este flujo. Configura `LoginControl:Enabled=false` mientras se prueba el acceso local.
+
+3. Crea el primer administrador con un correo que puedas recibir y escribe su contraseña cuando la terminal la solicite. El comando se ejecuta en una terminal interactiva desde el backend.
+
+   ```powershell
+   dotnet run --launch-profile ResearchHttp -- --create-local-admin TU_CORREO@gmail.com
+   ```
+
+   Si ya existe un administrador activo con ese correo, usa `dotnet run --launch-profile ResearchHttp -- --set-local-password TU_CORREO@gmail.com`. El comando de contraseña también permite habilitar una cuenta existente con correo único y su rol ya asignado. En la aplicación, un administrador puede dar de alta a otros usuarios y usar **Enviar enlace de contraseña** en la ficha para que el usuario defina su contraseña.
+
+4. Arranca la API con `dotnet run --launch-profile ResearchHttp`. En `TecNM_Research_Frontend_v1`, ejecuta `npm ci` y `npm run dev`. Abre [http://localhost:5085/auth/login](http://localhost:5085/auth/login). Vite reenvía `/api` a `http://127.0.0.1:5186`. Si deseas cambiar ese destino, copia el `.env.example` del frontend a `.env.local` y ajusta `RESEARCH_BACKEND_URL`. El arranque predeterminado funciona sin archivos PEM.
+
+### Hash de prueba para `Temporal-2026.`
+
+El punto final forma parte de la contraseña. Esta muestra fue generada con Argon2id, 64 MiB, tres iteraciones, paralelismo uno y una sal aleatoria. Usa el comando interactivo para generar una sal nueva por cuenta. Si necesitas insertar el hash reproducible, úsalo exclusivamente sobre una cuenta nueva en una base descartable de Development:
+
+```sql
+INSERT INTO access.local_credentials (id, password_hash)
+SELECT id, '$argon2id$v=19$m=65536,t=3,p=1$f3zUOmVXldy+rgkxXC160w$WoKRwT9F19QCsSApH37iRdmImM+cwmkqp0oXhYxaJL0'
+FROM access.users
+WHERE id = 123 AND is_active AND deleted_at IS NULL
+ON CONFLICT (id) DO NOTHING;
+```
+
+Sustituye `123` por el ID de tu cuenta de pruebas. Producción rechaza la contraseña de prueba aunque el hash se encuentre en la base.
+
+### Producción
+
+- Sirve frontend y `/api` en el mismo origen HTTPS y configura `ResearchAccess__PublicOrigin` con ese origen. Si un proxy termina TLS, registra únicamente la IP real del proxy en `ReverseProxy__KnownProxies__0` y configura su reenvío de `X-Forwarded-Proto`. Persiste y protege `ResearchAccess__DataProtectionKeysPath`.
+- Configura `ConnectionStrings__DefaultConnection`, `ResearchLocalLogin__Enabled=true` y las claves `ResearchMail__Host`, `ResearchMail__Port`, `ResearchMail__ImplicitTls`, `ResearchMail__From`, `ResearchMail__Username` y `ResearchMail__Password` en el entorno protegido del servidor. Usa el servidor institucional cuando esté disponible, con STARTTLS o TLS implícito según el puerto. La API valida el certificado del servidor SMTP.
+- Configura el primer administrador con el comando interactivo en el servidor usando el entorno de producción y `--no-launch-profile`. Las contraseñas habilitadas para producción requieren al menos 15 caracteres. Los códigos vencen a los cinco minutos, y solo se aceptan en el navegador que inició el acceso.
+- Comprueba el envío con la cuenta SMTP elegida. Configura y valida Login General con el portal real antes de abrir el acceso institucional. Para una cuenta privilegiada, el flujo institucional deberá acreditar la verificación adicional antes de conceder una sesión.

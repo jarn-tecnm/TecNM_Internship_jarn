@@ -44,3 +44,5 @@ Para probar los módulos antes de habilitar LoginControl, consultar [acceso de p
 Ingreso desde el portal, vinculación de identidad, sesión local revocable, consulta de usuario, autorización local, auditoría, vencimiento, cierre local, recuperación de errores y despliegue verificable. No significa cierre global ni revocación central instantánea: LoginControl no ofrece esos contratos hoy. Véase 11.
 
 Las duraciones, rutas nuevas y política de primer ingreso son decisiones propuestas para Research, no propiedades inferidas del código central. Se fijan para permitir implementar y probar sin inventar decisiones durante la programación; pueden modificarse de forma coherente antes de implementar.
+
+- [Acceso con cuenta y contraseña de Investigación](05-local-password.spec.md)

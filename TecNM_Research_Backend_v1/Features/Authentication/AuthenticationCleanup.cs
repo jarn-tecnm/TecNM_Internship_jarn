@@ -5,14 +5,15 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class AuthenticationCleanup(IServiceScopeFactory scopes, IOptions<AuthenticationRetentionOptions> settings,
-    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, TimeProvider clock, ILogger<AuthenticationCleanup> logger) : BackgroundService
+    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, IOptions<LocalLoginOptions> localLogin,
+    TimeProvider clock, ILogger<AuthenticationCleanup> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(settings.Value.CleanupIntervalMinutes), clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            if (!central.Value.Enabled && !development.Enabled) continue;
+            if (!central.Value.Enabled && !development.Enabled && !localLogin.Value.Enabled) continue;
             try { await CleanAsync(stoppingToken); }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception e) { logger.LogWarning("Limpieza de autenticación pendiente ({ErrorType}).", e.GetType().Name); }
@@ -25,6 +26,12 @@ public sealed class AuthenticationCleanup(IServiceScopeFactory scopes, IOptions<
         var o = settings.Value; var now = clock.GetUtcNow().UtcDateTime;
         AuthMetrics.SampleActiveSessions(await db.Set<UserSession>().LongCountAsync(s => s.RevokedAt == null
             && s.AbsoluteExpiresAt > now && s.IdleExpiresAt > now && db.Users.Any(u => u.Id == s.UserId && u.IsActive && u.DeletedAt == null), ct));
+        if (localLogin.Value.Enabled)
+        {
+            var tokens = db.Set<TecNM.Research.Entities.LocalAccessChallenge>();
+            var ids = await tokens.Where(c => c.ExpiresAt <= now).OrderBy(c => c.ExpiresAt).Select(c => c.Id).Take(500).ToArrayAsync(ct);
+            await tokens.Where(c => ids.Contains(c.Id)).ExecuteDeleteAsync(ct);
+        }
         var expired = await db.Set<LoginAttempt>().Where(a => a.ExpiresAt <= now && (a.Status == "pending" || a.Status == "exchanging"))
             .OrderBy(a => a.ExpiresAt).Select(a => a.Id).Take(500).ToArrayAsync(ct);
         await db.Set<LoginAttempt>().Where(a => expired.Contains(a.Id) && (a.Status == "pending" || a.Status == "exchanging"))

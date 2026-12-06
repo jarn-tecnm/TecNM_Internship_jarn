@@ -12,32 +12,39 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<ResearchAccessOptions> settings,
-    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events, IHttpContextAccessor http)
+    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events, IHttpContextAccessor http,
+    IOptions<LocalLoginOptions> localLogin, LocalAccounts accounts, ResearchTransport transport)
 {
     public static Guid? SessionId(ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue("session_id"), out var id) ? id : null;
     public async Task<UserSession?> ValidateAsync(ClaimsPrincipal user, CancellationToken ct)
     {
-        if ((!central.Value.Enabled && !development.Enabled) || SessionId(user) is not Guid sid
+        if ((!central.Value.Enabled && !development.Enabled && !localLogin.Value.Enabled) || SessionId(user) is not Guid sid
             || !long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)) return null;
         var now = clock.GetUtcNow().UtcDateTime;
         var session = await db.Set<UserSession>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == sid && s.UserId == uid, ct);
         if (session is null || session.RevokedAt != null) return null;
-        var testSession = session.SourceAttemptId is null;
-        if (testSession ? !development.Enabled : !central.Value.Enabled) return null;
+        var testSession = session.SourceAttemptId is null && !session.PasswordAuthenticated;
+        var methodEnabled = session.PasswordAuthenticated ? localLogin.Value.Enabled
+            : testSession ? development.Enabled : central.Value.Enabled;
+        if (!methodEnabled) return null;
         var temporaryAllowed = http.HttpContext is { } context && development.AllowsUserAccounts(context, central.Value);
         var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null &&
+            (!session.PasswordAuthenticated || db.Set<TecNM.Research.Entities.LocalCredential>().Any(c => c.Id == uid)) &&
             (!testSession || (u.IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
                 u.ExternalSubject == DevelopmentLoginSettings.BootstrapSubject) ||
                 (temporaryAllowed && !u.UsersRoles.Any(r => r.IsActive && r.DeletedAt == null &&
                     r.Role.IsActive && r.Role.DeletedAt == null && r.Role.Code == "administrator"))), ct);
-        if (!active || session.AbsoluteExpiresAt <= now || session.IdleExpiresAt <= now)
+        var needsSecondFactor = localLogin.Value.Enabled && !session.SecondFactorVerified &&
+            await accounts.RequiresSecondFactorAsync(uid, ct);
+        if (!active || needsSecondFactor || session.AbsoluteExpiresAt <= now || session.IdleExpiresAt <= now)
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             if (await db.Set<UserSession>().Where(s => s.Id == sid && s.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevokedAt, now)
-                    .SetProperty(x => x.RevokedReason, active ? "expired" : "local_account_disabled"), ct) > 0)
+                    .SetProperty(x => x.RevokedReason, !active ? "local_account_disabled" :
+                        needsSecondFactor ? "second_factor_required" : "expired"), ct) > 0)
             {
-                events.Add(active ? "session_expired" : "session_revoked", "info", Guid.NewGuid(), uid, sid);
+                events.Add(active && !needsSecondFactor ? "session_expired" : "session_revoked", "info", Guid.NewGuid(), uid, sid);
                 await db.SaveChangesAsync(ct);
             }
             await tx.CommitAsync(ct);
@@ -76,12 +83,19 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
     public async Task LogoutAsync(HttpContext context, bool all, CancellationToken ct)
     {
         // Leer un ticket protegido aunque esté vencido permite revocar su fila sin aceptar credenciales del cuerpo.
-        var cookie = context.Request.Cookies[AccessCookies.Session];
+        var cookie = context.Request.Cookies[transport.SessionCookie];
         var cookieOptions = context.RequestServices.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>().Get(AccessCookies.Scheme);
         var ticket = cookie is null ? null : cookieOptions.TicketDataFormat.Unprotect(cookie);
         var sid = ticket is null ? null : SessionId(ticket.Principal);
         var now = clock.GetUtcNow().UtcDateTime;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (localLogin.Value.Enabled && LocalAccounts.TryUnpack(context.Request.Cookies[transport.ChallengeCookie], out var challengeId, out var proof))
+        {
+            var proofHash = AccessCookies.Hash(proof);
+            await db.Set<TecNM.Research.Entities.LocalAccessChallenge>().Where(c => c.Id == challengeId &&
+                c.Purpose == "login" && c.ProofHash == proofHash).ExecuteDeleteAsync(ct);
+        }
+
         var ids = new List<Guid>();
         foreach (var pair in context.Request.Cookies.Where(c => c.Key.StartsWith(AccessCookies.AttemptPrefix, StringComparison.Ordinal)))
         {
@@ -112,6 +126,7 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
         await tx.CommitAsync(ct);
         await context.SignOutAsync(AccessCookies.Scheme);
         context.Response.Cookies.Delete(AccessCookies.Return, AccessCookies.Options());
+        context.Response.Cookies.Delete(transport.ChallengeCookie, transport.ChallengeOptions(0));
         foreach (var name in context.Request.Cookies.Keys.Where(x => x.StartsWith(AccessCookies.AttemptPrefix, StringComparison.Ordinal)))
             context.Response.Cookies.Delete(name, AccessCookies.Options(AccessCookies.AttemptPath));
     }

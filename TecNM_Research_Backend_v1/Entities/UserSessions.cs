@@ -11,5 +11,7 @@ public partial class UserSessions
     public DateTime LastSeenAt { get; set; }
     public DateTime? RevokedAt { get; set; }
     public string? RevokedReason { get; set; }
+    public bool PasswordAuthenticated { get; set; }
+    public bool SecondFactorVerified { get; set; }
     public Guid? SourceAttemptId { get; set; }
 }

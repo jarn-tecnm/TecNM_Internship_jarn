@@ -8,7 +8,9 @@ Aplicación Vue 3, Vite, Pinia y Vue Router para capturar, tramitar y consultar 
 
 ## Desarrollo local
 
-Con el backend HTTPS de Research en el puerto 7185, instala dependencias con \`npm ci\`. Define \`RESEARCH_HTTPS_CERT\` y \`RESEARCH_HTTPS_KEY\` en la terminal del frontend siguiendo la guía de configuración. Ejecuta \`npm run dev\` y abre \`https://localhost:5085/auth/login\`.
+Arranca la API de Investigación con el perfil `ResearchHttp`. Instala dependencias con `npm ci`, ejecuta `npm run dev` y abre `http://localhost:5085/auth/login`. Vite apunta al backend en `http://127.0.0.1:5186`. Si cambias ese puerto, copia `.env.example` a `.env.local` y ajusta `RESEARCH_BACKEND_URL`. Las variables de terminal tienen prioridad. Reinicia Vite si editas el archivo.
+
+Para configurar las cuentas, el correo y el código de acceso, consulta la [guía de acceso local del backend](../TecNM_Research_Backend_v1/README.md#acceso-local-de-research).
 
 Usa \`npm test\` para las pruebas del cliente y \`npm run build\` para verificar la compilación de producción. Para ver qué pantallas están conectadas actualmente, consulta [el enrutador](src/router/index.js).
 

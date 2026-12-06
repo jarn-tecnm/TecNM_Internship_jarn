@@ -1,5 +1,7 @@
 # Configuración y operación del acceso de Investigación
 
+Para el acceso con contraseña individual en Development y producción, usa [Acceso local de Research](../README.md#acceso-local-de-research). Esta guía documenta LoginControl y el acceso histórico de pruebas.
+
 La implementación conserva el flujo original: ticket → cookie/state → authorize central en navegador → code/state → exchange entre backends → sesión Research. Las sesiones de pruebas en Development se describen a continuación. El acceso institucional sigue el contrato de LoginControl.
 
 ## Estado inicial

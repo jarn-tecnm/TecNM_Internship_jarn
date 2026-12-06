@@ -14,7 +14,8 @@ using TecNM.Research.Features.Calls;
 using TecNM.Research.Features.Documents;
 
 //
-var builder = WebApplication.CreateBuilder(args);
+var operatorCommand = args.Length == 2 && args[0] is "--create-local-admin" or "--set-local-password";
+var builder = WebApplication.CreateBuilder(operatorCommand ? [] : args);
 builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
 builder.Services.AddControllers();
@@ -51,16 +52,23 @@ builder.Services.AddCors(o => o.AddPolicy("ResearchFrontend", p =>
 if (builder.Environment.IsDevelopment()) { builder.Services.AddEndpointsApiExplorer(); builder.Services.AddSwaggerGen(); }
 
 var app = builder.Build();
+if (operatorCommand)
+{
+    await LocalAccessOperator.RunAsync(app, args[0], args[1]);
+    return;
+}
+
+var transport = app.Services.GetRequiredService<ResearchTransport>();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.Use(async (context, next) =>
 {
-    if (!context.Request.IsHttps && !context.Request.Path.StartsWithSegments("/api/health"))
+    if (!context.Request.IsHttps && !transport.Allows(context) && !context.Request.Path.StartsWithSegments("/api/health"))
     { await SecurityProblems.WriteAsync(context, 400, "https_required", context.RequestAborted); return; }
     await next();
 });
-app.UseHttpsRedirection();
+if (!transport.LocalHttp) app.UseHttpsRedirection();
 app.UseRouting();
 app.UseCors("ResearchFrontend");
 app.Use(async (context, next) =>
@@ -90,7 +98,8 @@ app.MapGet("/api/v1/health/ready", Ready).AllowAnonymous();
 app.MapControllers();
 app.Run();
 
-static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys, CancellationToken ct)
+static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys,
+    Microsoft.Extensions.Options.IOptions<LocalLoginOptions> localLogin, CancellationToken ct)
 {
     try
     {
@@ -99,6 +108,11 @@ static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys, 
         await db.Set<UserSession>().AsNoTracking().AnyAsync(ct);
         await db.Set<LoginAttempt>().AsNoTracking().AnyAsync(ct);
         await db.Set<AuthEvent>().AsNoTracking().AnyAsync(ct);
+        if (localLogin.Value.Enabled)
+        {
+            await db.Set<TecNM.Research.Entities.LocalCredential>().AsNoTracking().AnyAsync(ct);
+            await db.Set<TecNM.Research.Entities.LocalAccessChallenge>().AsNoTracking().AnyAsync(ct);
+        }
         return Results.Ok(new { status = "ok" });
     }
     catch { return Results.Json(new { status = "unavailable" }, statusCode: 503); }

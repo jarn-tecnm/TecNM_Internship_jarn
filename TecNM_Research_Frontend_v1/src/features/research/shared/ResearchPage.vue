@@ -251,7 +251,10 @@ async function mutate(method, path, body, title, message, leave = false) {
     if (controller.signal.aborted) return
     await write(method, path, body, controller.signal)
     if (controller.signal.aborted) return
-    notice.value = path.endsWith('/reset-password') ? 'Contraseña de pruebas restablecida. Se cerraron las sesiones de pruebas de esa cuenta.' : 'Cambio confirmado.'
+    if (path.endsWith('/reset-password')) {
+      notice.value = userCapabilities.value?.localAccounts
+        ? 'Se envió el enlace de contraseña.' : 'Se restableció el acceso de pruebas.'
+    } else notice.value = 'Cambio confirmado.'
     if (leave) await router.replace(back.value)
     else revision.value++
   } catch (cause) {
