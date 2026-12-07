@@ -20,7 +20,7 @@ const busy = ref(false)
 const revision = ref(0)
 const refetch = ref(0)
 const context = { admin: true }
-const columns = ['name', 'code', 'isActive']
+const columns = ['displayOrder', 'code', 'name', 'isActive']
 const filters = [search, choice('isActive', 'Estado', { true: 'Activos', false: 'Inactivos' })]
 const nameField = ['name', 'Nombre', 'text', { required: true, maxLength: 250 }]
 const current = computed(() => definitions.value.find(item => item.key === route.params.catalog))
@@ -60,9 +60,17 @@ watch(() => route.params.catalog, () => {
 })
 onBeforeUnmount(() => mutation?.abort())
 
+function presentationFields() {
+  return [
+    ['displayOrder', 'Orden', 'number', { required: true, numeric: true, min: 0, max: 2147483647, defaultValue: 0 }],
+    ['code', 'Código', 'text', { required: true, maxLength: current.value.codeLength ?? 80 }],
+    nameField,
+  ]
+}
+
 function create() {
   const definition = current.value
-  const fields = [nameField, ['code', 'Código', 'text', { required: true, maxLength: definition.codeLength ?? 80 }]]
+  const fields = presentationFields()
   if (definition.reference) {
     const related = definition.reference
     fields.push(reference('relatedId', related.label, related.catalog, { required: related.required }))
@@ -71,16 +79,15 @@ function create() {
     fields.push(['countryCode', 'Código de país (2 letras)', 'text', { required: true, maxLength: 2, defaultValue: 'MX' }])
   editor.value = {
     title: 'Agregar registro', method: 'post', path: endpoint.value, fields, row: {},
-    hint: 'El código se utiliza para identificar el registro y se conserva al cambiar el nombre.',
   }
 }
-function rename(row) {
+function edit(row) {
   editor.value = {
-    title: 'Cambiar nombre', method: 'put', path: endpoint.value + '/' + row.id + '/name', fields: [nameField], row,
+    title: 'Editar registro', method: 'put', path: endpoint.value + '/' + row.id, fields: presentationFields(), row,
   }
 }
 function saved() {
-  notice.value = editor.value.method === 'post' ? 'Registro agregado.' : 'Nombre guardado.'
+  notice.value = editor.value.method === 'post' ? 'Registro agregado.' : 'Cambios guardados.'
   operationError.value = ''
   editor.value = null
   revision.value++
@@ -139,7 +146,7 @@ async function deactivate(row) {
       <ResearchTable :key="current.key" :path="endpoint" :columns="columns" :filters="filters" :context="context"
         :revision="revision" sync-query>
         <template #actions="{ row }">
-          <ResearchAction icon="edit" label="Cambiar nombre" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="busy" @click="rename(row)" />
+          <ResearchAction icon="edit" label="Editar registro" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="busy" @click="edit(row)" />
           <ResearchAction icon="remove" label="Desactivar" v-if="row.canDeactivate" type="button" class="tecnm-btn tecnm-btn-danger tecnm-btn-sm"
             :disabled="busy" @click="deactivate(row)" />
         </template>

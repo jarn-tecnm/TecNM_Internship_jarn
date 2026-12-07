@@ -96,10 +96,10 @@ public sealed class PublicResearchController(AppDbContext db, IConfiguration con
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = $"%{query.Search.Trim()}%";
-            rows = rows.Where(r => EF.Functions.ILike(r.User.GivenName + " " + r.User.FamilyName, pattern));
+            rows = rows.Where(r => EF.Functions.ILike(r.User.FamilyName + " " + r.User.GivenName, pattern));
         }
-        return Ok(await rows.OrderBy(r => r.User.GivenName).ThenBy(r => r.User.FamilyName).ThenBy(r => r.Id)
-            .ToPageAsync(query, r => new { r.Id, Label = r.User.GivenName + " " + r.User.FamilyName }, ct));
+        return Ok(await rows.OrderBy(r => r.DisplayOrder).ThenBy(r => r.User.FamilyName).ThenBy(r => r.User.GivenName).ThenBy(r => r.Id)
+            .ToPageAsync(query, r => new { r.Id, Label = r.User.FamilyName + " " + r.User.GivenName }, ct));
     }
 
     [HttpGet("outputs/{id:long:min(1)}")]

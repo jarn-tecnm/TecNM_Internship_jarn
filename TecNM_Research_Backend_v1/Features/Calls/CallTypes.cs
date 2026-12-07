@@ -63,7 +63,7 @@ public class CallTypesService(AppDbContext db, ICurrentActor actor, IHttpContext
 
     public async Task<CallTypesResponse> GetAsync(long id, CancellationToken ct) => await Read().Where(e => e.Id == id).Select(Projection).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Tipo de convocatoria no encontrado.");
     
-    public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => db.CCallTypes.AsNoTracking().Where(e => e.IsActive && e.IsVisible && e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id).Select(e => new OptionResponse(e.Id, e.Code, e.Name)).Take(200).ToListAsync(ct);
+    public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => db.CCallTypes.AsNoTracking().Where(e => e.IsActive && e.IsVisible && e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Code).ThenBy(e => e.Name).ThenBy(e => e.Id).Select(e => new OptionResponse(e.Id, e.Code, e.Name)).Take(200).ToListAsync(ct);
     public async Task<CallTypesResponse> CreateAsync(CallTypesCreateRequest request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);

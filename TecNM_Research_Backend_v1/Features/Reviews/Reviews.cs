@@ -17,7 +17,7 @@ public sealed class ReviewsController(AppDbContext db, ICurrentActor actor, Rese
         new(r.Id, r.SubmissionId, r.CommitteeId, r.CommitteeMemberId, r.StatusId, r.OutcomeId, r.Assessment, r.ReviewedAt)
         {
             CommitteeMemberName = r.CommitteesMembers == null || r.CommitteesMembers.User == null ? null :
-                r.CommitteesMembers.User.GivenName + " " + r.CommitteesMembers.User.FamilyName
+                r.CommitteesMembers.User.FamilyName + " " + r.CommitteesMembers.User.GivenName
         };
 
     [HttpGet("submissions/{submissionId:long:min(1)}/reviews")]

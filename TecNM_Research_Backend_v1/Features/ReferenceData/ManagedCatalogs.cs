@@ -20,19 +20,19 @@ internal static class ManagedCatalogs
         new ManagedCatalog<COrganizationTypes>(new("organization-types", "Tipos de organización", Academic)),
         new ManagedCatalog<COrganizations>(new("organizations", "Organizaciones", Academic,
             new("organization-types", "Tipo de organización"), HasCountry: true),
-            (id, country) => new() { OrganizationTypeId = id!.Value, CountryCode = country! }, uppercase: true),
+            (id, country) => new() { OrganizationTypeId = id!.Value, CountryCode = country! }),
         new ManagedCatalog<CAcademicPrograms>(new("academic-programs", "Programas académicos", Academic,
-            new("organizations", "Organización")), (id, _) => new() { OrganizationId = id!.Value }, uppercase: true),
+            new("organizations", "Organización")), (id, _) => new() { OrganizationId = id!.Value }),
         new ManagedCatalog<CAcademicFields>(new("academic-fields", "Campos académicos", Academic)),
         new ManagedCatalog<CResearchLines>(new("research-lines", "Líneas de investigación", Academic,
             new("academic-fields", "Campo académico")), (id, _) => new() { AcademicFieldId = id!.Value }),
         new ManagedCatalog<CDegreeLevels>(new("degree-levels", "Grados académicos", Academic)),
         new ManagedCatalog<CAcademicGroupLevels>(new("academic-group-levels", "Niveles de cuerpos académicos", Academic)),
-        new ManagedCatalog<CCallTypes>(new("call-types", "Tipos de convocatoria", Files), uppercase: true),
+        new ManagedCatalog<CCallTypes>(new("call-types", "Tipos de convocatoria", Files)),
         new ManagedCatalog<CDocumentTypes>(new("document-types", "Tipos de archivo", Files,
             new("document-templates", "Plantilla (opcional)", Required: false)), (id, _) => new() { TemplateId = id },
-            requiredCodes: [AuthorizationDocumentCode]),
-        new ManagedCatalog<CCurrencies>(new("currencies", "Monedas", Projects, CodeLength: 3), uppercase: true),
+            requiredCodes: [AuthorizationDocumentCode], hasSystemCode: true),
+        new ManagedCatalog<CCurrencies>(new("currencies", "Monedas", Projects, CodeLength: 3)),
         new ManagedCatalog<CBudgetCategories>(new("budget-categories", "Rubros de presupuesto", Projects)),
         new ManagedCatalog<CFundingSources>(new("funding-sources", "Fuentes de financiamiento", Projects)),
         new ManagedCatalog<CResearchersRoles>(new("researcher-roles", "Roles de investigadores", Projects)),
@@ -44,10 +44,10 @@ internal static class ManagedCatalogs
         new ManagedCatalog<CCommitteeRoles>(new("committee-roles", "Roles de comité", Reviews)),
         new ManagedCatalog<CReviewOutcomes>(new("review-outcomes", "Resultados de dictamen", Reviews)),
         new ManagedCatalog<CReviewStatuses>(new("review-statuses", "Estados de dictamen", Reviews),
-            requiredCodes: ["pending", "completed"]),
-        new ManagedCatalog<CAcademicAuthorizationStatuses>(new("academic-authorization-statuses", "Estados de autorización académica", Reviews)),
-        new ManagedCatalog<CRoles>(new("roles", "Roles de acceso", Security), requiredCodes: ["administrator"]),
-        new ManagedCatalog<CPermissions>(new("permissions", "Permisos de acceso", Security)),
+            requiredCodes: ["pending", "completed"], hasSystemCode: true),
+        new ManagedCatalog<CAcademicAuthorizationStatuses>(new("academic-authorization-statuses", "Estados de autorización académica", Reviews), hasSystemCode: true),
+        new ManagedCatalog<CRoles>(new("roles", "Roles de acceso", Security), requiredCodes: ["administrator"], hasSystemCode: true),
+        new ManagedCatalog<CPermissions>(new("permissions", "Permisos de acceso", Security), hasSystemCode: true),
     }.ToDictionary(catalog => catalog.Metadata.Key, StringComparer.Ordinal);
 
     public static ManagedCatalog Get(string key) => All.TryGetValue(key, out var catalog)
@@ -76,7 +76,7 @@ internal static class CatalogReferences
                 throw new ApiFault(400, "La plantilla no existe.");
             // Mismo bloqueo que usa el servicio de versionado de plantillas.
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({code}, 0))", ct);
-            if (!await db.CDocumentTemplates.AnyAsync(row => row.Id == id && row.IsCurrent && row.IsActive && row.DeletedAt == null, ct))
+            if (!await db.CDocumentTemplates.AnyAsync(row => row.Id == id && row.Code == code && row.IsCurrent && row.IsActive && row.DeletedAt == null, ct))
                 throw new ApiFault(400, "Selecciona una plantilla activa y vigente.");
             return;
         }

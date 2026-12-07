@@ -15,7 +15,12 @@ export const useAuthStore = defineStore('auth', () => {
   const hasRole = (...values) => values.some(value => roles.value.includes(value))
   const hasPermission = value => permissions.value.includes(value)
   const isAdmin = computed(() => hasRole('administrator'))
-  const userDisplayName = computed(() => [user.value?.givenName, user.value?.familyName].filter(Boolean).join(' ') || 'Usuario')
+  const userDisplayName = computed(() => [user.value?.familyName, user.value?.givenName].filter(Boolean).join(' ') || 'Usuario')
+  const profilePath = computed(() => {
+    if (user.value?.researcherId) return '/investigadores/' + user.value.researcherId
+    if (user.value?.studentId) return '/estudiantes/' + user.value.studentId
+    return ''
+  })
   const userAvatarInitials = computed(() => userDisplayName.value.split(' ').slice(0, 2).map(x => x[0]).join(''))
   const roleLabel = computed(() => user.value?.roleNames?.join(', ') || (roles.value.length ? 'Roles asignados' : 'Pendiente de permisos'))
 
@@ -70,5 +75,5 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.assign('/api/v1/session/start?returnUrl=' + encodeURIComponent(returnUrl))
   }
   return { status, user, session, error, roles, permissions, isAuthenticated, isAdmin, userDisplayName,
-    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginLocally, verifyAccessCode, logout, start }
+    userAvatarInitials, profilePath, roleLabel, hasRole, hasPermission, refresh, clear, loginLocally, verifyAccessCode, logout, start }
 })

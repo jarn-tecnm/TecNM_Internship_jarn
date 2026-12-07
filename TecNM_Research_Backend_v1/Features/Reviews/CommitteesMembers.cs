@@ -15,7 +15,7 @@ public sealed class CommitteesMembersController(AppDbContext db, ICurrentActor a
 {
     private static readonly Expression<Func<CommitteesMembers, CommitteesMembersResponse>> ToResponse = row =>
         new(row.Id, row.CommitteeId, row.UserId, row.CommitteeRoleId, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
-        { UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName };
+        { UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName };
 
     [HttpGet]
     public async Task<IActionResult> List(long committeeId, [FromQuery] CommitteesMembersQuery query, CancellationToken ct)
@@ -25,7 +25,7 @@ public sealed class CommitteesMembersController(AppDbContext db, ICurrentActor a
         var rows = Records<CommitteesMembers>(query).Where(row => row.CommitteeId == committeeId);
         if (query.UserId is long userId) rows = rows.Where(row => row.UserId == userId);
         if (query.CommitteeRoleId is long committeeRoleId) rows = rows.Where(row => row.CommitteeRoleId == committeeRoleId);
-        return await Page(rows, query, row => new { row.Id, row.CommitteeId, row.UserId, row.CommitteeRoleId, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName }, ct);
+        return await Page(rows, query, row => new { row.Id, row.CommitteeId, row.UserId, row.CommitteeRoleId, row.StartsOn, row.EndsOn, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]

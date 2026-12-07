@@ -13,7 +13,7 @@ function search() { code.value = query.value.trim() }
     <h2>Versiones por código</h2>
     <form class="research-actions" @submit.prevent="search">
       <label for="template-code">Código de plantilla</label>
-      <input id="template-code" v-model="query" maxlength="80" required>
+      <input id="template-code"  :value="query" @input="query = $event.target.value = $event.target.value.toUpperCase()" maxlength="80" required>
       <ResearchAction icon="search" label="Consultar versiones" type="submit" class="tecnm-btn tecnm-btn-secondary" />
     </form>
     <ResearchTable v-if="code" :key="code" :path="'/document-templates/versions/' + encodeURIComponent(code)"

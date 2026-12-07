@@ -300,6 +300,64 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
         Assert.All(fileAudit, log => Assert.False(string.IsNullOrEmpty(log.RequestId)));
     }
 
+    [Fact]
+    public async Task CatalogPresentationSupportsSortingAndKeepsTheAdministratorKey()
+    {
+        app.Reset();
+        using var browser = app.Browser();
+        await Login(browser);
+        var administrator = await app.Database(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
+            var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
+            db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            await db.Set<UserSession>().Where(s => s.UserId == user.Id && s.RevokedAt == null)
+                .ExecuteUpdateAsync(set => set.SetProperty(session => session.SecondFactorVerified, true));
+            var profile = new Researchers { UserId = user.Id, IsActive = true };
+            db.Researchers.Add(profile);
+            await db.SaveChangesAsync();
+            return new { UserId = user.Id, RoleId = role.Id, ResearcherId = profile.Id, role.Name, role.DisplayOrder };
+        });
+        var token = (await browser.GetFromJsonAsync<JsonElement>("/api/v1/session/csrf")).GetProperty("requestToken").GetString()!;
+        var marker = "SORT-" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+        const string catalog = "/api/v1/catalogs/funding-sources";
+        await Create(browser, token, catalog, new { Code = marker + "-A", Name = "Zeta", DisplayOrder = 8 });
+        var earlier = await Create(browser, token, catalog, new { Code = marker + "-B", Name = "Alfa", DisplayOrder = 2 });
+        var filter = catalog + "?pageSize=1&search=" + marker;
+        var defaults = await browser.GetFromJsonAsync<JsonElement>(filter);
+        Assert.Equal(marker + "-B", defaults.GetProperty("items")[0].GetProperty("code").GetString());
+        var sorted = await browser.GetFromJsonAsync<JsonElement>(filter + "&sortBy=code");
+        Assert.Equal(marker + "-A", sorted.GetProperty("items")[0].GetProperty("code").GetString());
+        var second = await browser.GetFromJsonAsync<JsonElement>(filter + "&sortBy=displayOrder&sortDescending=true&pageNumber=2");
+        Assert.Equal(earlier.GetProperty("id").GetInt64(), second.GetProperty("items")[0].GetProperty("id").GetInt64());
+
+        var rolePath = "/api/v1/catalogs/roles/" + administrator.RoleId;
+        try
+        {
+            await Verify(await Send(browser, token, HttpMethod.Put, rolePath,
+                new { Code = marker.ToLowerInvariant(), administrator.Name, DisplayOrder = 15 }), HttpStatusCode.NoContent);
+            var updated = await browser.GetFromJsonAsync<JsonElement>(rolePath);
+            Assert.Equal(marker, updated.GetProperty("code").GetString());
+            Assert.Equal(15, updated.GetProperty("displayOrder").GetInt32());
+            var me = (await browser.GetFromJsonAsync<JsonElement>("/api/v1/session/me")).GetProperty("user");
+            Assert.Contains(me.GetProperty("roles").EnumerateArray(), role => role.GetString() == "administrator");
+            Assert.Equal(administrator.ResearcherId, me.GetProperty("researcherId").GetInt64());
+            var audit = await app.Database(db => db.AuditLogs.Where(log => log.ActorUserId == administrator.UserId
+                && log.EntityTable == "c_roles" && log.Action == "update").Select(log => log.Details).SingleAsync());
+            using var details = JsonDocument.Parse(audit);
+            Assert.Equal(marker, details.RootElement.GetProperty("after").GetProperty("code").GetString());
+            Assert.Equal(15, details.RootElement.GetProperty("after").GetProperty("displayOrder").GetInt32());
+            await Verify(await browser.GetAsync("/api/v1/users?sortBy=familyName"), HttpStatusCode.OK);
+            await Verify(await browser.GetAsync("/api/v1/document-templates?sortBy=versionNumber"), HttpStatusCode.OK);
+        }
+        finally
+        {
+            await app.Database(db => db.CRoles.Where(role => role.Id == administrator.RoleId)
+                .ExecuteUpdateAsync(set => set.SetProperty(role => EF.Property<string?>(role, "DisplayCode"), (string?)null)
+                    .SetProperty(role => role.DisplayOrder, administrator.DisplayOrder)));
+        }
+    }
+
     private static async Task Login(HttpClient browser)
     {
         var start = await browser.GetAsync("/api/v1/session/logincontrol?ticket=" + new string('1', 64));

@@ -15,7 +15,7 @@ public sealed class AcademicGroupsResearchersController(AppDbContext db, ICurren
 {
     private static readonly Expression<Func<AcademicGroupsResearchers, AcademicGroupsResearchersResponse>> ToResponse = row =>
         new(row.Id, row.AcademicGroupId, row.ResearcherId, row.StartsOn, row.EndsOn, row.IsLeader, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
-        { ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.GivenName + " " + row.Researcher.User.FamilyName };
+        { ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.FamilyName + " " + row.Researcher.User.GivenName };
 
     [HttpGet]
     public async Task<IActionResult> List(long groupId, [FromQuery] AcademicGroupsResearchersQuery query, CancellationToken ct)
@@ -24,7 +24,7 @@ public sealed class AcademicGroupsResearchersController(AppDbContext db, ICurren
         await Find(Db.AcademicGroups.AsNoTracking(), groupId, ct);
         var rows = Records<AcademicGroupsResearchers>(query).Where(row => row.AcademicGroupId == groupId);
         if (query.ResearcherId is long researcherId) rows = rows.Where(row => row.ResearcherId == researcherId);
-        return await Page(rows, query, row => new { row.Id, row.AcademicGroupId, row.ResearcherId, row.StartsOn, row.EndsOn, row.IsLeader, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.GivenName + " " + row.Researcher.User.FamilyName }, ct);
+        return await Page(rows, query, row => new { row.Id, row.AcademicGroupId, row.ResearcherId, row.StartsOn, row.EndsOn, row.IsLeader, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, ResearcherName = row.Researcher == null || row.Researcher.User == null ? null : row.Researcher.User.FamilyName + " " + row.Researcher.User.GivenName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]

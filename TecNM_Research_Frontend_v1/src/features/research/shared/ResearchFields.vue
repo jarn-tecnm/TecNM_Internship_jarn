@@ -3,6 +3,7 @@ import { useId } from 'vue'
 import ResearchDateTimeInput from './ResearchDateTimeInput.vue'
 import RoleSelect from './RoleSelect.vue'
 import ReferenceSelect from './ReferenceSelect.vue'
+import { isCodeField } from './fields'
 import { documentTypes } from './researchApi'
 
 const props = defineProps({
@@ -18,6 +19,15 @@ function setReference(key, value) {
   for (const [dependent, , , options] of props.fields) {
     if (options?.dependsOn === key) props.values[dependent] = ''
   }
+}
+function uppercaseCode(key, input) {
+  const { selectionStart, selectionEnd, value } = input
+  const code = value.toUpperCase()
+  props.values[key] = code
+  if (value === code) return
+  input.value = code
+  if (selectionStart != null && selectionEnd != null)
+    input.setSelectionRange(value.slice(0, selectionStart).toUpperCase().length, value.slice(0, selectionEnd).toUpperCase().length)
 }
 const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
 </script>
@@ -46,6 +56,10 @@ const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
         <ResearchDateTimeInput v-else-if="type === 'datetime-local'" :id="inputId(key)" v-model="values[key]"
           :required="options.required" :invalid="Boolean(feedback(key))"
           :description="feedback(key) ? inputId(key) + '-feedback' : undefined" />
+        <input v-else-if="type === 'text' && isCodeField(key)" class="tecnm-form-control" :value="values[key]"
+          :id="inputId(key)" type="text" autocapitalize="characters" :required="options.required" :maxlength="options.maxLength"
+          :aria-invalid="Boolean(feedback(key)) || undefined" :aria-describedby="feedback(key) ? inputId(key) + '-feedback' : undefined"
+          @input="uppercaseCode(key, $event.target)">
         <input class="tecnm-form-control" v-else v-model="values[key]" :type="type" :id="inputId(key)" :required="options.required"
           :maxlength="options.maxLength" :min="options.min" :max="options.max" :step="options.step"
           :aria-invalid="Boolean(feedback(key)) || undefined" :aria-describedby="feedback(key) ? inputId(key) + '-feedback' : undefined">

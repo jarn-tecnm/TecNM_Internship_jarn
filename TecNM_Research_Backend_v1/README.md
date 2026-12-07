@@ -360,6 +360,8 @@ Research permite ingresar con el correo y la contraseña individual de una cuent
 
 ### Primera prueba en Windows
 
+En una base existente, aplica también [20261207_research_catalog_display_codes.sql](Docs/DataBase/Migrations/20261207_research_catalog_display_codes.sql) como propietario antes de iniciar esta versión del backend. Conserva los registros y habilita la edición de códigos visibles sin reasignar roles, permisos o estados. Al cambiar el código de una plantilla se actualizan todas sus versiones en la misma transacción.
+
 1. En tu base existente de Research, aplica como propietario [20261206_research_local_access.sql](Docs/DataBase/Migrations/20261206_research_local_access.sql). No uses el instalador de una base nueva sobre tus datos actuales. Si la API conecta con otro rol, concédele `SELECT, INSERT, UPDATE, DELETE` sobre `access.local_credentials` y `access.local_access_challenges`, además de los permisos de autenticación existentes. Por ejemplo, para el rol de desarrollo:
 
    ```sql

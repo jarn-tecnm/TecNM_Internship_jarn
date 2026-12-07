@@ -36,7 +36,7 @@ watch([source, term, page], async ([config, search, number], previous, onCleanup
     const data = await read(config.path, { search: search || undefined, pageNumber: number, pageSize: 30, ...config.params, ...props.optionParams }, controller.signal)
     if (controller.signal.aborted) return
     const items = (Array.isArray(data) ? data : data?.items || [])
-      .filter(row => row.isActive !== false && !row.deletedAt && (!config.excludedCode || row.code !== config.excludedCode))
+      .filter(row => row.isActive !== false && !row.deletedAt && (!config.excludedCode || (row.systemCode ?? row.code) !== config.excludedCode))
       .map(row => config.valueKey ? { ...row, id: row[config.valueKey] } : row)
     options.value = [...new Map([...(number === 1 ? [] : options.value), ...items].map(row => [row.id, row])).values()]
     for (const row of items) known.value[String(row.id)] = row

@@ -30,7 +30,7 @@ export const publicLinks = [
 ]
 export const workLinks = [
   { label: 'Proyectos', to: '/proyectos', scope: access.project },
-  { label: 'Mi perfil', to: '/perfil' },
+  { label: 'Mi perfil', to: auth => auth.profilePath },
   { label: 'Mis dictámenes', to: '/revisiones', scope: access.review },
   { label: 'Resoluciones', to: '/resoluciones', scope: access.decision },
   { label: 'Reportes', to: '/gestion/reportes', scope: access.export },

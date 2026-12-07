@@ -81,7 +81,7 @@ public abstract class ResearchRecordsController(AppDbContext db, ICurrentActor a
         Expression<Func<T, TResponse>> response, CancellationToken ct) where T : class, IAuditedRecord
     {
         if (query.IncludeDeleted) await RequireAdministrator(ct);
-        return Ok(await Paging.ToPageAsync(source.OrderBy(row => row.DisplayOrder).ThenBy(row => row.Id), query, response, ct));
+        return Ok(await source.ToPageAsync(query, response, ct));
     }
 
     protected async Task<T> Find<T>(IQueryable<T> source, long id, CancellationToken ct, bool deleted = false)
@@ -111,7 +111,8 @@ public abstract class ResearchRecordsController(AppDbContext db, ICurrentActor a
     protected async Task Save<T>(T row, string action, long? projectId, CancellationToken ct) where T : class, IAuditedRecord
     {
         RecordActions.Updated(row, ActorId);
-        Audit<T>(action, row.Id, projectId);
+        ResearchAudit.Add<T>(db, action, row.Id, projectId, ActorId, HttpContext.TraceIdentifier,
+            action == "update" ? ResearchAudit.PresentationChange(db, row) : null);
         await db.SaveChangesAsync(ct);
     }
 
@@ -134,6 +135,20 @@ public class ResearchRecordRequest
 
 public static class ResearchAudit
 {
+    private static readonly string[] PresentationFields = ["DisplayOrder", "Code", "ReferenceCode", "Name", "Title", "GivenName", "FamilyName"];
+
+    public static object? PresentationChange<T>(AppDbContext db, T row) where T : class
+    {
+        var changes = db.Entry(row).Properties.Where(property => PresentationFields.Contains(property.Metadata.Name)
+            && !Equals(property.OriginalValue, property.CurrentValue)).ToArray();
+        if (changes.Length == 0) return null;
+        return new
+        {
+            before = changes.ToDictionary(p => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(p.Metadata.Name), p => p.OriginalValue),
+            after = changes.ToDictionary(p => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(p.Metadata.Name), p => p.CurrentValue),
+        };
+    }
+
     public static void Add<T>(AppDbContext db, string action, long entityId, long? projectId, long? actorId, string? requestId, object? details = null)
         where T : class
     {

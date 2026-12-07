@@ -120,7 +120,7 @@ public class CallsService(AppDbContext db, ICurrentActor actor, IHttpContextAcce
         };
         return await q.OrderBy(c => c.DisplayOrder).ThenBy(c => c.Id).ToPageAsync(query, Project(now, onlyOpen), ct);
     }
-    public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => OpenCalls(db.CCalls.AsNoTracking(), DateTime.UtcNow).OrderBy(c => c.DisplayOrder).ThenBy(c => c.Id).Select(c => new OptionResponse(c.Id, c.Code, c.Name)).Take(200).ToListAsync(ct);
+    public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => OpenCalls(db.CCalls.AsNoTracking(), DateTime.UtcNow).OrderBy(c => c.DisplayOrder).ThenBy(c => c.Code).ThenBy(c => c.Name).ThenBy(c => c.Id).Select(c => new OptionResponse(c.Id, c.Code, c.Name)).Take(200).ToListAsync(ct);
     public async Task<CallDetailResponse> GetAsync(long id, CancellationToken ct)
     {
         var call = await ReadOneAsync(id, ct);
@@ -152,7 +152,8 @@ public class CallsService(AppDbContext db, ICurrentActor actor, IHttpContextAcce
         if ((call.OrganizationId != request.OrganizationId || call.CallTypeId != request.CallTypeId) && await db.ProjectsApplications.AnyAsync(a => a.CallId == id && a.DeletedAt == null, ct)) throw new ApiFault(409, "No se puede cambiar organización o tipo después de recibir postulaciones.");
         Apply(request, call);
         RecordActions.Updated(call, actor.Id);
-        ResearchAudit.Add<CCalls>(db, "update", id, null, actor.Id, http.HttpContext?.TraceIdentifier);
+        ResearchAudit.Add<CCalls>(db, "update", id, null, actor.Id, http.HttpContext?.TraceIdentifier,
+            ResearchAudit.PresentationChange(db, call));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return await ReadOneAsync(id, ct);

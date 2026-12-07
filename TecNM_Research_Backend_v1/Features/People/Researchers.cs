@@ -15,7 +15,7 @@ public sealed class ResearchersController(AppDbContext db, ICurrentActor actor, 
 {
     private static readonly Expression<Func<Researchers, ResearchersResponse>> ToResponse = row =>
         new(row.Id, row.UserId, row.Orcid, row.ProfessionalSummary, row.ResearchInterests, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
-        { UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName };
+        { UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName };
 
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] ResearchersQuery query, CancellationToken ct)
@@ -28,7 +28,7 @@ public sealed class ResearchersController(AppDbContext db, ICurrentActor actor, 
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.Orcid ?? "", pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.UserId, row.Orcid, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName }, ct);
+        return await Page(rows, query, row => new { row.Id, row.UserId, row.Orcid, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]

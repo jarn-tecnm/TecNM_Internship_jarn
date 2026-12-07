@@ -9,6 +9,10 @@ public partial class AppDbContext
 {
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
     {
+        foreach (var catalog in new[] { typeof(CRoles), typeof(CPermissions), typeof(CReviewStatuses),
+            typeof(CAcademicAuthorizationStatuses), typeof(CDocumentTypes) })
+            modelBuilder.Entity(catalog).Property<string>("DisplayCode").HasColumnName("display_code").HasMaxLength(80);
+
         // El esquema de Research usa is_active en tablas y vistas.
         foreach (var entity in modelBuilder.Model.GetEntityTypes())
             if (entity.FindProperty("IsActive") is { } active) active.SetColumnName("is_active");

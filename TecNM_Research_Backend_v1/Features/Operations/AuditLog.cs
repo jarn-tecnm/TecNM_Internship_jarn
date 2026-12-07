@@ -26,7 +26,7 @@ public sealed class AuditLogController(AppDbContext db, ICurrentActor actor, Res
         return Ok(await Paging.ToPageAsync(rows.OrderByDescending(a => a.OccurredAt).ThenByDescending(a => a.Id), query,
             a => new { a.Id, a.ActorUserId, a.Action, a.EntitySchema, a.EntityTable, a.EntityId, a.ProjectId,
                 a.OccurredAt, a.RequestId, ProjectCode = a.Project == null ? null : a.Project.ReferenceCode,
-                ActorUserName = a.ActorUser == null ? null : a.ActorUser.GivenName + " " + a.ActorUser.FamilyName }, ct));
+                ActorUserName = a.ActorUser == null ? null : a.ActorUser.FamilyName + " " + a.ActorUser.GivenName }, ct));
     }
 }
 

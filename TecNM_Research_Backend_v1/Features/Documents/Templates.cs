@@ -47,16 +47,18 @@ public class TemplateUploadRequest
     [Range(0, int.MaxValue)] public int DisplayOrder { get; set; }
     public string? Notes { get; set; }
 }
-// El trigger permite cambiar solo estos metadatos; nombre, código y archivo son inmutables.
+// El archivo y el número de versión conservan su historial.
 public class TemplateUpdateRequest
 {
+    [StringLength(80)] public string? Code { get; set; }
+    [StringLength(300)] public string? Name { get; set; }
     [Range(0, int.MaxValue)] public int DisplayOrder { get; set; }
     public string? Notes { get; set; }
 }
 public class TemplatesQuery : PageQuery { public bool CurrentOnly { get; set; } = true; }
 public record TemplateResponse(long Id, string Code, string Name, string OriginalFileName, string MediaType, long SizeBytes, string Sha256, int VersionNumber, bool IsCurrent, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime CreatedAt, DateTime UpdatedAt, DateTime? DeletedAt);
 
-public class TemplatesService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage)
+public class TemplatesService(AppDbContext db, ICurrentActor actor, ILocalFileStorage storage, IHttpContextAccessor http)
 {
     private IQueryable<CDocumentTemplates> Read(bool includeDeleted = false) => db.CDocumentTemplates.AsNoTracking().Where(t => includeDeleted || t.DeletedAt == null).OrderBy(t => t.Code).ThenByDescending(t => t.VersionNumber);
     private static readonly Expression<Func<CDocumentTemplates, TemplateResponse>> Projection = t => new TemplateResponse(t.Id, t.Code, t.Name, t.OriginalFileName, t.MediaType, t.SizeBytes, t.Sha256, t.VersionNumber, t.IsCurrent, t.IsActive, t.IsVisible, t.DisplayOrder, t.Notes, t.CreatedAt, t.UpdatedAt, t.DeletedAt);
@@ -103,10 +105,41 @@ public class TemplatesService(AppDbContext db, ICurrentActor actor, ILocalFileSt
     public async Task<TemplateResponse> UpdateAsync(long id, TemplateUpdateRequest request, CancellationToken ct)
     {
         Paging.Validate(request);
+        var code = await Read().Where(row => row.Id == id).Select(row => row.Code).SingleOrDefaultAsync(ct)
+            ?? throw new ApiFault(404, "Plantilla no encontrada.");
+        var newCode = request.Code is null ? code : RecordActions.Code(request.Code);
+        if (string.IsNullOrWhiteSpace(newCode) || request.Name is not null && string.IsNullOrWhiteSpace(request.Name))
+            throw new ApiFault(400, "El código y el nombre son obligatorios.");
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        foreach (var key in new[] { code, newCode }.Distinct().Order(StringComparer.Ordinal))
+            await LockAsync(key, ct);
+
         var t = await RecordActions.FindAsync<CDocumentTemplates>(db, id, ct);
-        t.DisplayOrder = request.DisplayOrder; t.Notes = RecordActions.Clean(request.Notes);
-        RecordActions.Updated(t, actor.Id);
+        if (t.Code != code) throw new ApiFault(409, "El código ya cambió. Actualiza la ficha e inténtalo de nuevo.");
+        if (newCode != code && await db.CDocumentTemplates.AnyAsync(row => row.Code == newCode, ct))
+            throw new ApiFault(409, "El código ya pertenece a otra plantilla.");
+
+        List<CDocumentTemplates> versions = newCode == code
+            ? [t] : await db.CDocumentTemplates.Where(row => row.Code == code).ToListAsync(ct);
+        foreach (var version in versions)
+        {
+            var before = new { version.Code, version.Name, version.DisplayOrder, version.Notes };
+            version.Code = newCode;
+            if (version.Id == id)
+            {
+                version.Name = request.Name?.Trim() ?? version.Name;
+                version.DisplayOrder = request.DisplayOrder;
+                version.Notes = RecordActions.Clean(request.Notes);
+            }
+            var after = new { version.Code, version.Name, version.DisplayOrder, version.Notes };
+            if (before == after) continue;
+            RecordActions.Updated(version, actor.Id);
+            ResearchAudit.Add<CDocumentTemplates>(db, "update", version.Id, null, actor.Id,
+                http.HttpContext?.TraceIdentifier, new { before, after });
+        }
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
     public async Task MakeCurrentAsync(long id, CancellationToken ct)
@@ -114,7 +147,7 @@ public class TemplatesService(AppDbContext db, ICurrentActor actor, ILocalFileSt
         var code = await db.CDocumentTemplates.Where(t => t.Id == id && t.DeletedAt == null).Select(t => t.Code).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Plantilla no encontrada.");
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(code, ct);
-        if (!await db.CDocumentTemplates.AnyAsync(t => t.Id == id && t.IsActive && t.DeletedAt == null, ct)) throw new ApiFault(409, "La versión debe estar activa y no eliminada.");
+        if (!await db.CDocumentTemplates.AnyAsync(t => t.Id == id && t.Code == code && t.IsActive && t.DeletedAt == null, ct)) throw new ApiFault(409, "La versión debe estar activa y no eliminada.");
         await SelectCurrentAsync(code, id, ct);
         await transaction.CommitAsync(ct);
     }
@@ -124,6 +157,7 @@ public class TemplatesService(AppDbContext db, ICurrentActor actor, ILocalFileSt
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(code, ct);
         var t = await RecordActions.FindAsync<CDocumentTemplates>(db, id, ct, restore);
+        if (t.Code != code) throw new ApiFault(409, "El código ya cambió. Actualiza la ficha e inténtalo de nuevo.");
         if (restore)
         {
             if (t.DeletedAt == null) return;

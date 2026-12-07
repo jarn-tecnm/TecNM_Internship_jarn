@@ -18,7 +18,7 @@ public sealed class AcademicDecisionsController(AppDbContext db, ICurrentActor a
         {
             DocumentName = d.Document == null ? null : d.Document.OriginalFileName,
             AuthorizedByName = d.AuthorizedByNavigation == null ? null :
-                d.AuthorizedByNavigation.GivenName + " " + d.AuthorizedByNavigation.FamilyName
+                d.AuthorizedByNavigation.FamilyName + " " + d.AuthorizedByNavigation.GivenName
         };
 
     [HttpGet("{submissionId:long:min(1)}/academic-decisions")]

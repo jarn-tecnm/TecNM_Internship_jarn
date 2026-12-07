@@ -1,13 +1,15 @@
 <script setup>
 import ResearchAction from '@/components/common/ResearchAction.vue'
+import { ArrowDown, ArrowUp, ChevronsUpDown } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TecnmBadge from '@/components/common/TecnmBadge.vue'
 import TecnmTableToolbar from '@/components/common/TecnmTableToolbar.vue'
 import TecnmPagination from '@/components/common/TecnmPagination.vue'
-import { useReferenceLabels } from './useReferenceLabels'
+import { loadReferenceLabels, useReferenceLabels } from './useReferenceLabels'
 import ResearchFields from './ResearchFields.vue'
 import { badgeFor, filterValues, formValues, labelFor, referenceText } from './fields'
+import { needsDisplayOrdering, orderRows } from './tableOrdering'
 import { emptyPage, errorMessage, isCanceled, pageSize, read } from './researchApi'
 
 const props = defineProps({
@@ -32,54 +34,109 @@ const cellText = (row, key) => key === 'roles'
 const busy = ref(false)
 const error = ref('')
 const retry = ref(0)
+const sort = ref(null)
+
+function sortColumn(key) {
+  sort.value = { key, descending: sort.value?.key === key && !sort.value.descending }
+  changePage(1)
+}
+
+function ariaSort(key) {
+  if (sort.value?.key === key) return sort.value.descending ? 'descending' : 'ascending'
+}
+
+function setListQuery(number, filters) {
+  const keys = Object.keys(filters)
+  if (keys.length !== Object.keys(applied.value).length ||
+      keys.some(key => !Object.is(filters[key], applied.value[key]))) {
+    applied.value = filters
+  }
+  page.value = number
+}
+
 watch(() => route.query, () => {
   if (!props.syncQuery) return
   const values = formValues(queryFilters.value, queryDefaults())
-  for (const [key, value] of Object.entries(values)) filter.value[key] = value
-  applied.value = filterValues(props.filters, filter.value)
-  page.value = initialPage()
+  const publicFilters = filterValues(queryFilters.value, values)
+  const filters = { ...applied.value }
+  for (const [key, value] of Object.entries(values)) {
+    if (Object.is(publicFilters[key], filters[key])) continue
+    filter.value[key] = value
+    if (Object.hasOwn(publicFilters, key)) filters[key] = publicFilters[key]
+    else delete filters[key]
+  }
+  setListQuery(initialPage(), filters)
 })
 
-async function changePage(number) {
+function changePage(number, filters = applied.value) {
+  setListQuery(number, filters)
+  if (!props.syncQuery) return
   const query = { ...route.query }
   for (const [key] of queryFilters.value) delete query[key]
   delete query.p
   Object.assign(query, Object.fromEntries(queryFilters.value
-    .filter(([key]) => applied.value[key] !== undefined)
-    .map(([key]) => [key, String(applied.value[key])])))
+    .filter(([key]) => filters[key] !== undefined)
+    .map(([key]) => [key, String(filters[key])])))
   if (number > 1) query.p = String(number)
-  if (props.syncQuery) await router.replace({ query })
-  page.value = number
+  void router.replace({ query })
 }
 function search(term) {
   filter.value.search = term
-  applied.value = { ...applied.value }
-  if (term) applied.value.search = term
-  else delete applied.value.search
-  void changePage(1)
+  const filters = { ...applied.value }
+  if (term) filters.search = term
+  else delete filters.search
+  changePage(1, filters)
 }
 
 function apply() {
-  applied.value = filterValues(props.filters, filter.value)
-  void changePage(1)
+  changePage(1, filterValues(props.filters, filter.value))
 }
 function reset() {
   filter.value = formValues(props.filters)
   apply()
 }
 
-watch([() => props.path, () => props.revision, page, applied, retry], async (_, previous, onCleanup) => {
+async function readDisplayPage(path, params, sortBy, signal) {
+  const limit = 100
+  const first = await read(path, { ...params, pageNumber: 1, pageSize: limit }, signal)
+  const rows = Array.isArray(first) ? [...first] : [...first.items]
+  for (let number = 2; number <= first.totalPages; number++) {
+    const part = await read(path, { ...params, pageNumber: number, pageSize: limit }, signal)
+    rows.push(...part.items)
+  }
+  const references = await loadReferenceLabels(rows, [sortBy.key], path, props.context, signal)
+  const items = orderRows(rows, sortBy.key, sortBy.descending, path, references)
+  if (Array.isArray(first)) return items
+  const start = (params.pageNumber - 1) * params.pageSize
+  return { ...first, items: items.slice(start, start + params.pageSize),
+    totalCount: items.length, totalPages: Math.ceil(items.length / params.pageSize) }
+}
+
+async function readPage(path, params, sorting, signal) {
+  if (!sorting) return read(path, params, signal)
+  if (!needsDisplayOrdering(sorting.key)) {
+    try {
+      const data = await read(path, { ...params, sortBy: sorting.key, sortDescending: sorting.descending }, signal)
+      return Array.isArray(data) ? orderRows(data, sorting.key, sorting.descending, path) : data
+    } catch (error) {
+      if (error.response?.status !== 422) throw error
+    }
+  }
+  return readDisplayPage(path, params, sorting, signal)
+}
+
+watch([() => props.path, () => props.revision, page, applied, sort, retry], async (_, previous, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   if (previous?.[0] !== props.path) result.value = emptyPage()
   error.value = ''
   busy.value = true
   try {
-    const data = await read(props.path, { pageNumber: page.value, pageSize, ...applied.value }, controller.signal)
+    const data = await readPage(props.path, { pageNumber: page.value, pageSize, ...applied.value }, sort.value, controller.signal)
     if (controller.signal.aborted) return
     const next = Array.isArray(data) ? { items: data, totalCount: data.length, totalPages: 1 } : data
     if (page.value > Math.max(1, next.totalPages)) {
-      void changePage(Math.max(1, next.totalPages))
+      changePage(Math.max(1, next.totalPages))
       return
     }
     result.value = next
@@ -111,7 +168,14 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
       <div v-else class="tecnm-table-responsive" tabindex="0" aria-label="Resultados" :aria-busy="busy">
         <table class="tecnm-table tecnm-table-striped research-table">
           <thead><tr>
-            <th v-for="key in columns" :key="key" scope="col">{{ labelFor(key) }}</th>
+            <th v-for="key in columns" :key="key" scope="col" :aria-sort="ariaSort(key)">
+              <button type="button" class="research-column-sort" @click="sortColumn(key)">
+                {{ labelFor(key) }}
+                <ArrowDown v-if="sort?.key === key && sort.descending" :size="15" aria-hidden="true" />
+                <ArrowUp v-else-if="sort?.key === key" :size="15" aria-hidden="true" />
+                <ChevronsUpDown v-else :size="15" aria-hidden="true" />
+              </button>
+            </th>
             <th v-if="rowLink || $slots.actions" scope="col">Acciones</th>
           </tr></thead>
           <tbody>
@@ -141,3 +205,22 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
     </div>
   </section>
 </template>
+
+
+<style scoped>
+.research-column-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .15rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.research-column-sort svg { flex: none; }
+.research-column-sort:hover { text-decoration: underline; }
+.research-column-sort:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+</style>

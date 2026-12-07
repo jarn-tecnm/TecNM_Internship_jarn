@@ -18,7 +18,7 @@ public sealed class ActivitiesController(AppDbContext db, ICurrentActor actor, R
         {
             ResponsibleParticipantName = row.ResponsibleParticipant == null || row.ResponsibleParticipant.Researcher == null ||
                 row.ResponsibleParticipant.Researcher.User == null ? null :
-                row.ResponsibleParticipant.Researcher.User.GivenName + " " + row.ResponsibleParticipant.Researcher.User.FamilyName
+                row.ResponsibleParticipant.Researcher.User.FamilyName + " " + row.ResponsibleParticipant.Researcher.User.GivenName
         };
 
     [HttpGet]
@@ -36,7 +36,7 @@ public sealed class ActivitiesController(AppDbContext db, ICurrentActor actor, R
         }
         return await Page(rows, query, row => new { row.Id, row.MilestoneId, row.Title, row.Description, row.StartsOn, row.EndsOn, row.ResponsibleParticipantId, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy,
             ResponsibleParticipantName = row.ResponsibleParticipant == null ? null :
-                row.ResponsibleParticipant.Researcher.User.GivenName + " " + row.ResponsibleParticipant.Researcher.User.FamilyName }, ct);
+                row.ResponsibleParticipant.Researcher.User.FamilyName + " " + row.ResponsibleParticipant.Researcher.User.GivenName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]

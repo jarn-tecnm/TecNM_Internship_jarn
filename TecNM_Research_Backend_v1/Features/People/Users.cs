@@ -15,7 +15,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
     : ResearchRecordsController(db, actor, access)
 {
     private static readonly Expression<Func<Users, UserDirectoryEntry>> DirectoryEntry = u =>
-        new(u.Id, u.GivenName, u.FamilyName, u.Email, u.IsActive,
+        new(u.Id, u.GivenName, u.FamilyName, u.Email, u.IsActive, u.DisplayOrder,
             u.UsersRoles.Where(a => a.IsActive && a.DeletedAt == null && a.Role.IsActive && a.Role.DeletedAt == null)
                 .OrderBy(a => a.Role.Name).Select(a => new UserDirectoryRole(a.RoleId, a.Role.Code, a.Role.Name)).ToArray());
 
@@ -34,7 +34,8 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var pattern = $"%{query.Search.Trim()}%";
-            users = users.Where(u => EF.Functions.ILike(u.GivenName + " " + u.FamilyName, pattern)
+            users = users.Where(u => EF.Functions.ILike(u.FamilyName + " " + u.GivenName, pattern)
+                || EF.Functions.ILike(u.GivenName + " " + u.FamilyName, pattern)
                 || EF.Functions.ILike(u.Email, pattern));
         }
         return await Page(users, query, DirectoryEntry, ct);
@@ -63,7 +64,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
             IdentityProvider = LocalAccounts.Provider,
             ExternalSubject = Guid.NewGuid().ToString("D"),
             GivenName = request.GivenName.Trim(), FamilyName = request.FamilyName.Trim(),
-            Email = email, IsActive = request.IsActive!.Value
+            Email = email, IsActive = request.IsActive!.Value, DisplayOrder = request.DisplayOrder ?? 0
         };
         RecordActions.Created(user, ActorId);
         Db.Users.Add(user);
@@ -88,6 +89,7 @@ public sealed class UsersController(AppDbContext db, ICurrentActor actor, Resear
         user.GivenName = request.GivenName.Trim();
         user.FamilyName = request.FamilyName.Trim();
         user.IsActive = request.IsActive!.Value;
+        if (request.DisplayOrder.HasValue) user.DisplayOrder = request.DisplayOrder.Value;
         if (request.RoleIds is not null)
         {
             await RequireRoleManagement(id, ct);
@@ -272,11 +274,12 @@ public sealed class AssignRoleRequest
 
 
 public sealed record UserDirectoryRole(long Id, string Code, string Name);
-public sealed record UserDirectoryEntry(long Id, string GivenName, string FamilyName, string Email, bool IsActive, UserDirectoryRole[] Roles);
+public sealed record UserDirectoryEntry(long Id, string GivenName, string FamilyName, string Email, bool IsActive, int DisplayOrder, UserDirectoryRole[] Roles);
 public sealed record UserActiveRequest([Required] bool? IsActive);
 public sealed record ManageUserRequest(
     [Required, EmailAddress, StringLength(320)] string Email,
     [Required, StringLength(150)] string GivenName,
     [Required, StringLength(200)] string FamilyName,
     [Required] bool? IsActive,
-    [MaxLength(100)] long[]? RoleIds);
+    [MaxLength(100)] long[]? RoleIds,
+    [Range(0, int.MaxValue)] int? DisplayOrder = null);

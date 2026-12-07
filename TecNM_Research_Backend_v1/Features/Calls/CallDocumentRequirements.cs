@@ -41,7 +41,7 @@ public record CallDocumentRequirementResponse(long Id, long CallId, string Title
 
 public class CallDocumentRequirementsService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
-    public static IQueryable<CallsDocumentRequirements> Read(AppDbContext db) => db.CallsDocumentRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
+    public static IQueryable<CallsDocumentRequirements> Read(AppDbContext db) => db.CallsDocumentRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Title).ThenBy(e => e.Id);
     public static readonly Expression<Func<CallsDocumentRequirements, CallDocumentRequirementResponse>> Projection = e => new CallDocumentRequirementResponse(e.Id, e.CallId, e.Title, e.DocumentTypeId, e.DocumentType.Name, e.DocumentType.TemplateId, e.DocumentType.Template == null ? null : e.DocumentType.Template.Name, e.WorkflowStage, e.IsRequired, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.DeletedAt);
     private async Task ParentAsync(long callId, CancellationToken ct)
     {

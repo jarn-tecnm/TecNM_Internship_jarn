@@ -29,7 +29,7 @@ public sealed class CatalogAdministrationController(AppDbContext db, ICurrentAct
         if (query.IsActive is bool active)
             rows = rows.Where(row => row.IsActive == active);
 
-        return Ok(await rows.OrderBy(row => row.Name).ThenBy(row => row.Id).ToPageAsync(query, ct));
+        return Ok(await rows.OrderBy(row => row.DisplayOrder).ThenBy(row => row.Code).ThenBy(row => row.Name).ThenBy(row => row.Id).ToPageAsync(query, ct));
     }
 
     [HttpGet("{catalog}/{id:long:min(1)}")]
@@ -45,10 +45,17 @@ public sealed class CatalogAdministrationController(AppDbContext db, ICurrentAct
         return CreatedAtAction(nameof(Get), new { catalog, id = row.Id }, row);
     }
 
+    [HttpPut("{catalog}/{id:long:min(1)}")]
+    public async Task<IActionResult> Update(string catalog, long id, CatalogUpdateRequest request, CancellationToken ct)
+    {
+        await ManagedCatalogs.Get(catalog).ChangeAsync(Changes(), id, request, ct);
+        return NoContent();
+    }
+
     [HttpPut("{catalog}/{id:long:min(1)}/name")]
     public async Task<IActionResult> Rename(string catalog, long id, CatalogNameRequest request, CancellationToken ct)
     {
-        await ManagedCatalogs.Get(catalog).ChangeAsync(Changes(), id, request, ct);
+        await ManagedCatalogs.Get(catalog).ChangeAsync(Changes(), id, new CatalogUpdateRequest(request.Name, null, null), ct);
         return NoContent();
     }
 
@@ -73,10 +80,17 @@ public sealed record CatalogCreateRequest(
     [Required, StringLength(80), RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9_.-]*$")] string Code,
     [Required, StringLength(250)] string Name,
     [Range(1, long.MaxValue)] long? RelatedId,
-    [RegularExpression(@"^[A-Za-z]{2}$")] string? CountryCode);
+    [RegularExpression(@"^[A-Za-z]{2}$")] string? CountryCode,
+    [Range(0, int.MaxValue)] int DisplayOrder = 0);
 
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CatalogNameRequest([Required, StringLength(250)] string Name);
+
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record CatalogUpdateRequest(
+    [Required, StringLength(250)] string Name,
+    [StringLength(80), RegularExpression(@"^[A-Za-z0-9][A-Za-z0-9_.-]*$")] string? Code,
+    [Range(0, int.MaxValue)] int? DisplayOrder);
 
 internal sealed record CatalogMetadata(string Key, string Name, string Group, CatalogReference? Reference = null,
     bool HasCountry = false, int? CodeLength = null);
@@ -89,6 +103,7 @@ internal sealed class CatalogRow
     public required string Code { get; init; }
     public required string Name { get; init; }
     public bool IsActive { get; init; }
+    public int DisplayOrder { get; init; }
     public bool CanDeactivate { get; init; }
 }
 
@@ -99,28 +114,36 @@ internal abstract class ManagedCatalog(CatalogMetadata metadata)
     public CatalogMetadata Metadata { get; } = metadata;
     public abstract IQueryable<CatalogRow> Rows(AppDbContext db);
     public abstract Task<CatalogRow> CreateAsync(CatalogChanges changes, CatalogCreateRequest request, CancellationToken ct);
-    public abstract Task ChangeAsync(CatalogChanges changes, long id, CatalogNameRequest? name, CancellationToken ct);
+    public abstract Task ChangeAsync(CatalogChanges changes, long id, CatalogUpdateRequest? request, CancellationToken ct);
 }
 
 internal sealed class ManagedCatalog<T>(CatalogMetadata metadata, Func<long?, string?, T>? factory = null,
-    bool uppercase = false, string[]? requiredCodes = null) : ManagedCatalog(metadata) where T : class, ICatalogRecord, new()
+    string[]? requiredCodes = null, bool hasSystemCode = false) : ManagedCatalog(metadata) where T : class, ICatalogRecord, new()
 {
     private readonly string[] required = requiredCodes ?? [];
 
-    public override IQueryable<CatalogRow> Rows(AppDbContext db) =>
-        db.Set<T>().AsNoTracking().Where(row => row.DeletedAt == null)
-            .Select(row => new CatalogRow
+    public override IQueryable<CatalogRow> Rows(AppDbContext db)
+    {
+        var rows = db.Set<T>().AsNoTracking().Where(row => row.DeletedAt == null);
+        if (hasSystemCode)
+            return rows.Select(row => new CatalogRow
             {
-                Id = row.Id, Code = row.Code, Name = row.Name, IsActive = row.IsActive,
+                Id = row.Id, Code = EF.Property<string?>(row, "DisplayCode") ?? row.Code,
+                Name = row.Name, DisplayOrder = row.DisplayOrder, IsActive = row.IsActive,
                 CanDeactivate = row.IsActive && !required.Contains(row.Code)
             });
+
+        return rows.Select(row => new CatalogRow
+        {
+            Id = row.Id, Code = row.Code, Name = row.Name, DisplayOrder = row.DisplayOrder,
+            IsActive = row.IsActive, CanDeactivate = row.IsActive && !required.Contains(row.Code)
+        });
+    }
 
     public override async Task<CatalogRow> CreateAsync(CatalogChanges changes, CatalogCreateRequest request, CancellationToken ct)
     {
         var db = changes.Db;
-        var code = uppercase ? RecordActions.Code(request.Code) : request.Code.ToLowerInvariant();
-        if (Metadata.CodeLength is int length && (code.Length != length || !code.All(char.IsAsciiLetter)))
-            throw new ApiFault(400, $"El código debe contener {length} letras.");
+        var code = ValidateCode(request.Code);
         if (Metadata.HasCountry != !string.IsNullOrEmpty(request.CountryCode))
             throw new ApiFault(400, Metadata.HasCountry ? "Indica el código de país." : "Este catálogo no requiere país.");
 
@@ -128,55 +151,92 @@ internal sealed class ManagedCatalog<T>(CatalogMetadata metadata, Func<long?, st
         await CatalogReferences.ValidateAsync(db, Metadata.Reference, request.RelatedId, ct);
         await CatalogAudit.LockAsync(db, Metadata.Key, ct);
         var comparisonCode = code.ToUpperInvariant();
-        if (await db.Set<T>().AnyAsync(row => row.Code.ToUpper() == comparisonCode, ct))
+        if (await CodeInUse(db, comparisonCode, null, ct) ||
+            (hasSystemCode && await db.Set<T>().AnyAsync(row => row.Code.ToUpper() == comparisonCode, ct)))
             throw new ApiFault(409, "El código ya está registrado.");
 
         var row = factory?.Invoke(request.RelatedId, request.CountryCode?.ToUpperInvariant()) ?? new T();
-        row.Code = code;
+        row.Code = hasSystemCode ? code.ToLowerInvariant() : code;
+        row.DisplayOrder = request.DisplayOrder;
         row.Name = request.Name.Trim();
         row.IsActive = true;
         row.IsVisible = true;
         RecordActions.Created(row, changes.ActorId);
         db.Add(row);
+        if (hasSystemCode) db.Entry(row).Property("DisplayCode").CurrentValue = code;
         await db.SaveChangesAsync(ct);
         ResearchAudit.Add<T>(db, "create", row.Id, null, changes.ActorId, changes.RequestId,
-            new { after = new { row.Code, row.Name, row.IsActive, request.RelatedId, countryCode = request.CountryCode?.ToUpperInvariant() } });
+            new { after = new { Code = code, row.Name, row.DisplayOrder, row.IsActive, request.RelatedId, countryCode = request.CountryCode?.ToUpperInvariant() } });
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return new CatalogRow
         {
-            Id = row.Id, Code = row.Code, Name = row.Name, IsActive = true, CanDeactivate = !required.Contains(row.Code)
+            Id = row.Id, Code = code, Name = row.Name, DisplayOrder = row.DisplayOrder, IsActive = true, CanDeactivate = !required.Contains(row.Code)
         };
     }
 
-    public override async Task ChangeAsync(CatalogChanges changes, long id, CatalogNameRequest? name, CancellationToken ct)
+    public override async Task ChangeAsync(CatalogChanges changes, long id, CatalogUpdateRequest? request, CancellationToken ct)
     {
         var db = changes.Db;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await CatalogAudit.LockAsync(db, Metadata.Key, ct);
         var row = await RecordActions.FindAsync<T>(db, id, ct);
-        var before = new { row.Name, row.IsActive };
-        if (name is null)
+        var before = Values(db, row);
+        if (request is null)
         {
             if (required.Contains(row.Code))
                 throw new ApiFault(409, "El sistema requiere que este registro permanezca activo.");
-            if (row.IsActive)
-                RecordActions.SetActive(row, false, changes.ActorId);
+            if (row.IsActive) RecordActions.SetActive(row, false, changes.ActorId);
         }
-        else if (row.Name != name.Name.Trim())
+        else
         {
-            row.Name = name.Name.Trim();
-            RecordActions.Updated(row, changes.ActorId);
+            if (request.Code is not null)
+            {
+                var code = ValidateCode(request.Code);
+                if (await CodeInUse(db, code, id, ct))
+                    throw new ApiFault(409, "El código ya está registrado.");
+                if (hasSystemCode) db.Entry(row).Property("DisplayCode").CurrentValue = code;
+                else row.Code = code;
+            }
+            row.Name = request.Name.Trim();
+            if (request.DisplayOrder.HasValue) row.DisplayOrder = request.DisplayOrder.Value;
         }
 
-        if (before.Name != row.Name || before.IsActive != row.IsActive)
+        var after = Values(db, row);
+        if (before != after)
         {
-            ResearchAudit.Add<T>(db, name is null ? "deactivate" : "rename", id, null, changes.ActorId, changes.RequestId,
-                new { row.Code, before, after = new { row.Name, row.IsActive } });
+            RecordActions.Updated(row, changes.ActorId);
+            ResearchAudit.Add<T>(db, request is null ? "deactivate" : request.Code is null ? "rename" : "update",
+                id, null, changes.ActorId, changes.RequestId, new { before, after });
             await db.SaveChangesAsync(ct);
         }
         await tx.CommitAsync(ct);
     }
+
+    private string ValidateCode(string value)
+    {
+        var code = RecordActions.Code(value);
+        if (Metadata.CodeLength is int length && (code.Length != length || !code.All(char.IsAsciiLetter)))
+            throw new ApiFault(400, $"El código debe contener {length} letras.");
+        return code;
+    }
+
+    private Task<bool> CodeInUse(AppDbContext db, string code, long? id, CancellationToken ct)
+    {
+        var rows = db.Set<T>().Where(row => row.Id != id);
+        return hasSystemCode
+            ? rows.AnyAsync(row => (EF.Property<string?>(row, "DisplayCode") ?? row.Code).ToUpper() == code, ct)
+            : rows.AnyAsync(row => row.Code.ToUpper() == code, ct);
+    }
+
+    private CatalogPresentation Values(AppDbContext db, T row)
+    {
+        var visibleCode = hasSystemCode ? (string?)db.Entry(row).Property("DisplayCode").CurrentValue : null;
+        return new(visibleCode ?? row.Code, row.Name, row.DisplayOrder, row.IsActive);
+    }
+
+    private sealed record CatalogPresentation(string Code, string Name, int DisplayOrder, bool IsActive);
+
 }
 
 internal static class CatalogAudit

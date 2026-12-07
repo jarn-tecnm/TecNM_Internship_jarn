@@ -54,7 +54,7 @@ const parentConfig = computed(() => byKey[props.config.parent])
 const back = computed(() => {
   if (detail.value || props.mode === 'create') {
     if (props.config.key === 'assignment') return fill(props.config.path, params.value) + (params.value.projectId ? '?proyecto=' + params.value.projectId : '')
-    if (['researchers', 'students'].includes(props.config.key) && !auth.isAdmin) return '/perfil'
+    if (['researchers', 'students'].includes(props.config.key) && !auth.isAdmin) return '/dashboard'
     return fill(props.config.path, params.value)
   }
   const parent = parentConfig.value
@@ -171,7 +171,7 @@ async function loadContext(signal) {
   }
   if (detail.value && props.config.key === 'decisions' && auth.isAdmin) {
     options.push(read('/document-types/options', null, signal).then(data => {
-      if (!signal.aborted) decisionDocumentTypeId.value = data.find(row => row.code === 'academic_authorization')?.id
+      if (!signal.aborted) decisionDocumentTypeId.value = data.find(row => (row.systemCode ?? row.code) === 'academic_authorization')?.id
     }))
   }
   await Promise.allSettled(options)
@@ -209,7 +209,7 @@ function rowApi(row) {
   return fill(recordApi(props.config), { ...params.value, [idKey.value]: row.id })
 }
 function displayName(row) {
-  const title = (row?.givenName && [row.givenName, row.familyName].filter(Boolean).join(' ')) || (row?.call || row)?.title || (row?.call || row)?.name || row?.originalFileName || row?.studentNumber
+  const title = (row?.givenName && [row.familyName, row.givenName].filter(Boolean).join(' ')) || (row?.call || row)?.title || (row?.call || row)?.name || row?.originalFileName || row?.studentNumber
   return title || props.config.title
 }
 const title = computed(() => props.mode === 'create' ? 'Registrar proyecto' : detail.value ? displayName(record.value) : props.config.title)
@@ -361,14 +361,7 @@ const permittedDocumentTypes = computed(() => {
     <p v-if="notice" role="status" class="tecnm-alert tecnm-alert-success">{{ notice }}</p>
     <p v-if="actionError" role="alert" class="tecnm-alert tecnm-alert-danger">{{ actionError }}</p>
 
-    <ResearchRead v-if="config.profile" path="/profiles/me" v-slot="{ data }">
-      <div v-if="data?.researcherId || data?.studentId" class="research-actions">
-        <ResearchAction icon="detail" label="Mi perfil de investigador" v-if="data.researcherId" class="tecnm-btn tecnm-btn-primary" :to="'/investigadores/' + data.researcherId" />
-        <ResearchAction icon="detail" label="Mi perfil de estudiante" v-if="data.studentId" class="tecnm-btn tecnm-btn-primary" :to="'/estudiantes/' + data.studentId" />
-      </div>
-      <p v-else>Tu cuenta aún no tiene un perfil académico vinculado. Solicita el alta o la vinculación institucional.</p>
-    </ResearchRead>
-    <ProjectReports v-else-if="config.report" :context="context" :filters="availableFilters" />
+    <ProjectReports v-if="config.report" :context="context" :filters="availableFilters" />
     <template v-else-if="mode === 'create'">
       <ResearchForm v-bind="openNewProject()" :context="context" @saved="saved" @cancel="router.push(back)" />
     </template>

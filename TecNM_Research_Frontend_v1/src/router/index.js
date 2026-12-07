@@ -12,6 +12,7 @@ const router = createRouter({
     { path: '/auth/pending', redirect: '/dashboard' },
     { path: '/forbidden', redirect: '/dashboard' },
     { path: '/dashboard', component: () => import('@/views/auth/ResearchHomeView.vue'), meta: { title: 'Investigación' } },
+    { path: '/perfil', meta: { profileRedirect: true } },
     ...researchRoutes,
     ...catalogRoutes,
     { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/auth/NotFoundView.vue'), meta: { title: 'Página no disponible' } },
@@ -47,7 +48,9 @@ router.beforeEach(async to => {
   if (isOpen(to)) return
   const auth = useAuthStore()
   await auth.refresh()
-  return sessionRedirect(to, auth)
+  const redirect = sessionRedirect(to, auth)
+  if (redirect) return redirect
+  if (to.meta.profileRedirect) return { path: auth.profilePath || '/dashboard', replace: true }
 })
 
 router.afterEach(async (to, from, failure) => {

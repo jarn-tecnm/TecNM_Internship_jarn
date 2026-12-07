@@ -42,18 +42,25 @@ public class DocumentTypesUpdateRequest
 public sealed class DocumentTypesCreateRequest : DocumentTypesUpdateRequest { }
 public record DocumentTypesResponse(long Id, string Code, string Name, string? Description, long? TemplateId, string? TemplateName, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime CreatedAt, DateTime UpdatedAt, DateTime? DeletedAt);
 
+public sealed record DocumentTypeOption(long Id, string Code, string Name, string SystemCode);
+
 public class DocumentTypesService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     private IQueryable<CDocumentTypes> Read(bool includeDeleted = false) => db.CDocumentTypes.AsNoTracking().Where(e => includeDeleted || e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
-    private static readonly Expression<Func<CDocumentTypes, DocumentTypesResponse>> Projection = e => new DocumentTypesResponse(e.Id, e.Code, e.Name, e.Description, e.TemplateId, e.Template == null ? null : e.Template.Name, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.CreatedAt, e.UpdatedAt, e.DeletedAt);
+    private static readonly Expression<Func<CDocumentTypes, DocumentTypesResponse>> Projection = e => new DocumentTypesResponse(e.Id, EF.Property<string?>(e, "DisplayCode") ?? e.Code, e.Name, e.Description, e.TemplateId, e.Template == null ? null : e.Template.Name, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.CreatedAt, e.UpdatedAt, e.DeletedAt);
     public async Task<PageResponse<DocumentTypesResponse>> ListAsync(PageQuery query, CancellationToken ct)
     {
         var rows = Read(query.IncludeDeleted);
-        if (!string.IsNullOrWhiteSpace(query.Search)) { var term = query.Search.Trim().ToLowerInvariant(); rows = rows.Where(e => e.Code.ToLower().Contains(term) || e.Name.ToLower().Contains(term)); }
+        if (!string.IsNullOrWhiteSpace(query.Search)) { var term = query.Search.Trim().ToLowerInvariant(); rows = rows.Where(e => (EF.Property<string?>(e, "DisplayCode") ?? e.Code).ToLower().Contains(term) || e.Name.ToLower().Contains(term)); }
         return await rows.ToPageAsync(query, Projection, ct);
     }
     public async Task<DocumentTypesResponse> GetAsync(long id, CancellationToken ct) => await Read().Where(e => e.Id == id).Select(Projection).SingleOrDefaultAsync(ct) ?? throw new ApiFault(404, "Registro no encontrado.");
-    public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => db.CDocumentTypes.AsNoTracking().Where(e => e.IsActive && e.IsVisible && e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id).Select(e => new OptionResponse(e.Id, e.Code, e.Name)).Take(200).ToListAsync(ct);
+    public Task<List<DocumentTypeOption>> OptionsAsync(CancellationToken ct) =>
+        db.CDocumentTypes.AsNoTracking().Where(e => e.IsActive && e.IsVisible && e.DeletedAt == null)
+            .OrderBy(e => e.DisplayOrder).ThenBy(e => EF.Property<string?>(e, "DisplayCode") ?? e.Code)
+            .ThenBy(e => e.Name).ThenBy(e => e.Id)
+            .Select(e => new DocumentTypeOption(e.Id, EF.Property<string?>(e, "DisplayCode") ?? e.Code, e.Name, e.Code))
+            .Take(200).ToListAsync(ct);
     public async Task<DocumentTypesResponse> CreateAsync(DocumentTypesCreateRequest request, CancellationToken ct)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -64,6 +71,7 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor, IHttpCon
         Apply(request, e);
         RecordActions.Created(e, actor.Id);
         db.CDocumentTypes.Add(e);
+        db.Entry(e).Property("DisplayCode").CurrentValue = RecordActions.Code(request.Code);
         await db.SaveChangesAsync(ct);
         await AuditAsync(e, "create", null, ct);
         await transaction.CommitAsync(ct);
@@ -76,10 +84,9 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor, IHttpCon
         await CatalogAudit.LockAsync(db, "document-types", ct);
         var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct);
         var before = CatalogAudit.Snapshot(db, e);
-        if (!string.Equals(request.Code.Trim(), e.Code, StringComparison.OrdinalIgnoreCase))
-            RequireOptionalType(e);
         await ValidateAsync(request, id, ct);
         Apply(request, e);
+        db.Entry(e).Property("DisplayCode").CurrentValue = RecordActions.Code(request.Code);
         RecordActions.Updated(e, actor.Id);
         await AuditAsync(e, "update", before, ct);
         await transaction.CommitAsync(ct);
@@ -95,14 +102,15 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor, IHttpCon
     {
         Paging.Validate(request);
         var code = RecordActions.Code(request.Code);
-        if (await db.CDocumentTypes.AnyAsync(e => e.Id != id && e.Code.ToUpper() == code, ct)) throw new ApiFault(409, "El código ya está registrado, incluso entre registros eliminados.");
+        if (await db.CDocumentTypes.AnyAsync(e => e.Id != id && ((EF.Property<string?>(e, "DisplayCode") ?? e.Code).ToUpper() == code || id == null && e.Code.ToUpper() == code), ct)) throw new ApiFault(409, "El código ya está registrado, incluso entre registros eliminados.");
         if (request.TemplateId.HasValue && !await db.CDocumentTemplates.AnyAsync(t => t.Id == request.TemplateId && t.IsCurrent && t.IsActive && t.DeletedAt == null, ct)) throw new ApiFault(400, "La plantilla debe existir y ser una versión vigente y activa.");
     }
     private static void Apply(DocumentTypesUpdateRequest request, CDocumentTypes e)
     {
         var code = RecordActions.Code(request.Code);
-        e.Code = string.Equals(code, ManagedCatalogs.AuthorizationDocumentCode, StringComparison.OrdinalIgnoreCase)
-            ? ManagedCatalogs.AuthorizationDocumentCode : code;
+        if (e.Id == 0)
+            e.Code = string.Equals(code, ManagedCatalogs.AuthorizationDocumentCode, StringComparison.OrdinalIgnoreCase)
+                ? ManagedCatalogs.AuthorizationDocumentCode : code;
         e.Name = request.Name.Trim();
         e.Description = RecordActions.Clean(request.Description);
         e.DisplayOrder = request.DisplayOrder;

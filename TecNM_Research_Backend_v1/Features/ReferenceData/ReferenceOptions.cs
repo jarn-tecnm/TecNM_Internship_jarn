@@ -56,35 +56,35 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
     private IQueryable<ReferenceOption> Catalog(string catalog, bool activeOnly, bool publicOnly, long? academicFieldId = null) => catalog switch
         {
         "organization-types" => db.COrganizationTypes.Where(x => !activeOnly || x.IsActive && x.DeletedAt == null)
-            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "organizations" => db.COrganizations.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "academic-programs" => db.CAcademicPrograms.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "academic-fields" => db.CAcademicFields.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "research-lines" => db.CResearchLines.Where(x => (academicFieldId == null || x.AcademicFieldId == academicFieldId) && (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "degree-levels" => db.CDegreeLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "academic-group-levels" => db.CAcademicGroupLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "currencies" => db.CCurrencies.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "researcher-roles" => db.CResearchersRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "project-statuses" => db.CProjectStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "objective-statuses" => db.CObjectiveStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "milestone-statuses" => db.CMilestoneStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "activity-statuses" => db.CActivityStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "budget-categories" => db.CBudgetCategories.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "funding-sources" => db.CFundingSources.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "output-types" => db.CResearchOutputsTypes.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "committee-roles" => db.CCommitteeRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "review-statuses" => db.CReviewStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "review-outcomes" => db.CReviewOutcomes.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "academic-authorization-statuses" => db.CAcademicAuthorizationStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "roles" => db.CRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
+            .Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "organizations" => db.COrganizations.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "academic-programs" => db.CAcademicPrograms.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "academic-fields" => db.CAcademicFields.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "research-lines" => db.CResearchLines.Where(x => (academicFieldId == null || x.AcademicFieldId == academicFieldId) && (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "degree-levels" => db.CDegreeLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "academic-group-levels" => db.CAcademicGroupLevels.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "currencies" => db.CCurrencies.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "researcher-roles" => db.CResearchersRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "project-statuses" => db.CProjectStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "objective-statuses" => db.CObjectiveStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "milestone-statuses" => db.CMilestoneStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "activity-statuses" => db.CActivityStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "budget-categories" => db.CBudgetCategories.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "funding-sources" => db.CFundingSources.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "output-types" => db.CResearchOutputsTypes.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "committee-roles" => db.CCommitteeRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "review-statuses" => db.CReviewStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = EF.Property<string?>(x, "DisplayCode") ?? x.Code, SystemCode = x.Code }),
+        "review-outcomes" => db.CReviewOutcomes.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
+        "academic-authorization-statuses" => db.CAcademicAuthorizationStatuses.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = EF.Property<string?>(x, "DisplayCode") ?? x.Code, SystemCode = x.Code }),
+        "roles" => db.CRoles.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = EF.Property<string?>(x, "DisplayCode") ?? x.Code, SystemCode = x.Code }),
         "committees" when activeOnly && !publicOnly => db.Committees.Where(x => x.IsActive && x.DeletedAt == null)
-            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = null }),
+            .Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = null }),
         "call-types" => db.CCallTypes.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible))
-            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
+            .Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
         "document-types" => db.CDocumentTypes.Where(x => !activeOnly || x.IsActive && x.DeletedAt == null)
-            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
+            .Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = EF.Property<string?>(x, "DisplayCode") ?? x.Code, SystemCode = x.Code }),
         "document-templates" => db.CDocumentTemplates.Where(x => !activeOnly || x.IsCurrent && x.IsActive && x.DeletedAt == null)
-            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
+            .Select(x => new ReferenceOption { Id = x.Id, DisplayOrder = x.DisplayOrder, Label = x.Name, Code = x.Code }),
         _ => throw new ApiFault(404, "Catálogo no disponible.")
     };
 }
@@ -92,6 +92,8 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
 public sealed class ReferenceOption
 {
     public long Id { get; init; }
+    public int DisplayOrder { get; init; }
+    public string? SystemCode { get; init; }
     public required string Label { get; init; }
     public string? Code { get; init; }
 }

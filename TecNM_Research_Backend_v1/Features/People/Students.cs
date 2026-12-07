@@ -15,7 +15,7 @@ public sealed class StudentsController(AppDbContext db, ICurrentActor actor, Res
 {
     private static readonly Expression<Func<Students, StudentsResponse>> ToResponse = row =>
         new(row.Id, row.UserId, row.AcademicProgramId, row.StudentNumber, row.Semester, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, row.Notes)
-        { UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName };
+        { UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName };
 
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] StudentsQuery query, CancellationToken ct)
@@ -29,7 +29,7 @@ public sealed class StudentsController(AppDbContext db, ICurrentActor actor, Res
             var pattern = $"%{query.Search.Trim()}%";
             rows = rows.Where(row => EF.Functions.ILike(row.StudentNumber, pattern));
         }
-        return await Page(rows, query, row => new { row.Id, row.UserId, row.AcademicProgramId, row.StudentNumber, row.Semester, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.GivenName + " " + row.User.FamilyName }, ct);
+        return await Page(rows, query, row => new { row.Id, row.UserId, row.AcademicProgramId, row.StudentNumber, row.Semester, row.IsActive, row.IsVisible, row.DisplayOrder, row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy, row.DeletedAt, row.DeletedBy, UserName = row.User == null ? null : row.User.FamilyName + " " + row.User.GivenName }, ct);
     }
 
     [HttpGet("{id:long:min(1)}")]

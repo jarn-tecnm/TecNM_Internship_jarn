@@ -39,6 +39,8 @@ public class PageQuery
     [Range(1, 100)] public int PageSize { get; set; } = 20;
     [StringLength(250)] public string? Search { get; set; }
     public bool IncludeDeleted { get; set; }
+    [StringLength(64)] public string? SortBy { get; set; }
+    public bool SortDescending { get; set; }
 }
 
 public record PageResponse<T>(List<T> Items, int TotalCount, int PageNumber, int PageSize)
@@ -53,6 +55,7 @@ public static class Paging
     public static async Task<PageResponse<T>> ToPageAsync<T>(this IQueryable<T> query, PageQuery page, CancellationToken ct)
     {
         Validate(page);
+        query = ListOrdering.Apply(query, page);
         var total = await query.CountAsync(ct);
         var offset = ((long)page.PageNumber - 1) * page.PageSize;
         var items = offset >= total ? new List<T>() : await query.Skip((int)offset).Take(page.PageSize).ToListAsync(ct);
@@ -62,6 +65,7 @@ public static class Paging
     public static async Task<PageResponse<TResponse>> ToPageAsync<TEntity, TResponse>(this IQueryable<TEntity> query, PageQuery page, Expression<Func<TEntity, TResponse>> projection, CancellationToken ct)
     {
         Validate(page);
+        query = ListOrdering.Apply(query, page, projection);
         var total = await query.CountAsync(ct);
         var offset = ((long)page.PageNumber - 1) * page.PageSize;
         var items = offset >= total ? new List<TResponse>() : await query.Skip((int)offset).Take(page.PageSize).Select(projection).ToListAsync(ct);

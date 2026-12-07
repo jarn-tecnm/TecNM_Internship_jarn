@@ -61,7 +61,7 @@ public class DocumentsService(AppDbContext db, ICurrentActor actor, ILocalFileSt
         var profile = await access.GetAsync(ct);
         return profile.Administrator ? Read() : Read().Where(d => d.UploadedBy == actor.Id);
     }
-    private static readonly Expression<Func<DocumentEntity, DocumentResponse>> Projection = d => new DocumentResponse(d.Id, d.DocumentTypeId, d.DocumentType.Name, d.OriginalFileName, d.MediaType, d.SizeBytes, d.Sha256, d.UploadedBy, d.UploadedByNavigation.GivenName + " " + d.UploadedByNavigation.FamilyName, d.UploadedAt, d.IsActive, d.IsVisible, d.DisplayOrder, d.Notes);
+    private static readonly Expression<Func<DocumentEntity, DocumentResponse>> Projection = d => new DocumentResponse(d.Id, d.DocumentTypeId, d.DocumentType.Name, d.OriginalFileName, d.MediaType, d.SizeBytes, d.Sha256, d.UploadedBy, d.UploadedByNavigation.FamilyName + " " + d.UploadedByNavigation.GivenName, d.UploadedAt, d.IsActive, d.IsVisible, d.DisplayOrder, d.Notes);
     public async Task<PageResponse<DocumentResponse>> ListAsync(DocumentsQuery query, CancellationToken ct)
     {
         var q = await AuthorizedReadAsync(ct);

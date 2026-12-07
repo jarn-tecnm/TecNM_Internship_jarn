@@ -43,11 +43,11 @@ public sealed class PublicCallsController(AppDbContext db) : ControllerBase
         var call = await Published().Where(c => c.Id == id).Select(Projection).SingleOrDefaultAsync(ct)
             ?? throw new ApiFault(404, "Convocatoria no disponible.");
         var requirements = await db.CallsRequirements.Where(r => r.CallId == id && r.IsActive && r.IsVisible && r.DeletedAt == null)
-            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.Id)
+            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.Title).ThenBy(r => r.Id)
             .Select(r => new { r.Id, r.Title, r.Description, r.IsRequired }).ToArrayAsync(ct);
         var documentRequirements = await db.CallsDocumentRequirements.Where(r => r.CallId == id && r.IsActive && r.IsVisible
             && r.DeletedAt == null && r.DocumentType.IsActive && r.DocumentType.DeletedAt == null && r.DocumentType.IsVisible)
-            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.Id)
+            .OrderBy(r => r.DisplayOrder).ThenBy(r => r.Title).ThenBy(r => r.Id)
             .Select(r => new { r.Id, r.Title, r.WorkflowStage, r.IsRequired, r.DocumentTypeId, documentTypeName = r.DocumentType.Name })
             .ToArrayAsync(ct);
         return Ok(new { call, requirements, documentRequirements });

@@ -1,4 +1,4 @@
-import { access, adminFilter, reference, search, policy } from '../shared/resources'
+import { access, adminFilter, integer, reference, search, policy } from '../shared/resources'
 import { fields } from './fields'
 
 const admin = { scope: access.administration, manage: 'admin' }
@@ -16,6 +16,7 @@ const userFields = [
   ['email', 'Correo', 'email', { required: true, maxLength: 320 }],
   ['isActive', 'Activo', 'checkbox', { defaultValue: true }],
   ['roleIds', 'Roles', 'roles'],
+  integer('displayOrder', 'Orden', { min: 0, max: 2147483647, required: true, defaultValue: 0 }),
 ]
 
 export const resources = [

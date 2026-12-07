@@ -54,7 +54,9 @@ export function canChange(config, context) {
 }
 
 export function visibleLinks(links, params, auth) {
-  return (links || []).filter(link => allows(auth, link.scope)).map(link => ({ ...link, to: fill(link.to, params) }))
+  return (links || []).filter(link => allows(auth, link.scope))
+    .map(link => ({ ...link, to: typeof link.to === 'function' ? link.to(auth) : fill(link.to, params) }))
+    .filter(link => link.to)
 }
 
 export const processingChoices = { in_process: 'En proceso', completed: 'Completado', withdrawn: 'Retirado' }

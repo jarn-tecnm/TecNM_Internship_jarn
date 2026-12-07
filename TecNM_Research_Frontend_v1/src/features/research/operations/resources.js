@@ -24,7 +24,14 @@ export const resources = [
     blocks: [{ title: 'Referencias del archivo', api: '/documents/:id/references' }], download: '/documents/:id/download',
   },
   { key: 'templates', title: 'Plantillas de Investigación', path: '/document-templates', api: '/document-templates',
-    record: true, scope: access.administration, columns: ['name', 'code', 'versionNumber', 'isCurrent', 'originalFileName'],
+    record: true, scope: access.administration, manage: 'admin', edit: true,
+    columns: ['displayOrder', 'code', 'name', 'versionNumber', 'isCurrent', 'originalFileName'],
+    fields: [
+      ['code', 'Código', 'text', { required: true, maxLength: 80 }],
+      ['name', 'Nombre', 'text', { required: true, maxLength: 300 }],
+      integer('displayOrder', 'Orden', { min: 0, max: 2147483647, required: true, defaultValue: 0 }),
+      ['notes', 'Notas', 'textarea', { nullable: true }],
+    ],
     filters: [search, choice('currentOnly', 'Solo vigentes', { true: 'Sí', false: 'No' })], download: '/document-templates/:id/download',
     templateVersions: true,
   },
@@ -35,5 +42,4 @@ export const resources = [
       ['entitySchema', 'Área', 'text'], ['entityTable', 'Entidad', 'text'],
       ['from', 'Desde', 'datetime-local'], ['to', 'Hasta', 'datetime-local']],
   },
-  { key: 'my-profile', title: 'Mi perfil académico', path: '/perfil', profile: true },
 ]

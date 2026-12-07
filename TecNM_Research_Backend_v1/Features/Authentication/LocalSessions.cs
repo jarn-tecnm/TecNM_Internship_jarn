@@ -138,11 +138,18 @@ public sealed class LocalSessionsController(AppDbContext db, ResearchAccessProfi
         var session = HttpContext.Items[typeof(UserSession)] as UserSession
             ?? await sessions.ValidateAsync(User, ct);
         if (session is null || actor.Id is not long uid) return Unauthorized();
-        var user = await db.Users.AsNoTracking().SingleAsync(u => u.Id == uid, ct);
+        var user = await db.Users.AsNoTracking().Where(u => u.Id == uid).Select(u => new
+        {
+            u.Id, u.GivenName, u.FamilyName, u.Email,
+            ResearcherId = db.Researchers.Where(r => r.UserId == u.Id && r.IsActive && r.DeletedAt == null)
+                .Select(r => (long?)r.Id).FirstOrDefault(),
+            StudentId = db.Students.Where(s => s.UserId == u.Id && s.IsActive && s.DeletedAt == null)
+                .Select(s => (long?)s.Id).FirstOrDefault(),
+        }).SingleAsync(ct);
         var access = await profile.GetAsync(ct);
         var roleNames = await db.CRoles.Where(r => access.Roles.Contains(r.Code))
             .OrderBy(r => r.Name).Select(r => r.Name).ToArrayAsync(ct);
-        return Ok(new { user = new { user.Id, user.GivenName, user.FamilyName, user.Email,
+        return Ok(new { user = new { user.Id, user.GivenName, user.FamilyName, user.Email, user.ResearcherId, user.StudentId,
             roles = access.Roles, roleNames, permissions = access.Permissions },
             session = new { expiresAt = session.AbsoluteExpiresAt, idleExpiresAt = session.IdleExpiresAt },
             accessStatus = access.Roles.Length > 0 ? "ready" : "pending_permissions" });

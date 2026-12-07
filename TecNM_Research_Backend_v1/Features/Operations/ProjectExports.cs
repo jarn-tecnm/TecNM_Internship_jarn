@@ -28,12 +28,12 @@ public sealed class ProjectExportsController(AppDbContext db, ICurrentActor acto
             throw new ApiFault(403, "Se requiere permiso de exportación.");
 
         var projects = ProjectsController.Filter(await ReadableProjects(ct), query);
-        var rows = await projects.OrderBy(p => p.DisplayOrder).ThenBy(p => p.Id).Take(MaximumRows + 1)
+        var rows = await projects.OrderBy(p => p.DisplayOrder).ThenBy(p => p.ReferenceCode).ThenBy(p => p.Title).ThenBy(p => p.Id).Take(MaximumRows + 1)
             .Select(p => new ExportProject(p.ReferenceCode, p.Title, p.Organization.Name, p.StartsOn, p.EndsOn,
                 p.IsManagedInPlatform, p.ProjectsStatusHistory.Where(h => h.IsActive && h.DeletedAt == null)
                     .OrderByDescending(h => h.ChangedAt).ThenByDescending(h => h.Id).Select(h => h.Status.Name).FirstOrDefault(),
                 Db.ProjectsLeads.Where(l => l.ProjectResearcher.ProjectId == p.Id && l.IsCurrent && l.IsActive && l.DeletedAt == null)
-                    .Select(l => l.ProjectResearcher.Researcher.User.GivenName + " " + l.ProjectResearcher.Researcher.User.FamilyName)
+                    .Select(l => l.ProjectResearcher.Researcher.User.FamilyName + " " + l.ProjectResearcher.Researcher.User.GivenName)
                     .FirstOrDefault())).ToArrayAsync(ct);
         if (rows.Length > MaximumRows) throw new ApiFault(400, "Reduce la búsqueda a un máximo de 10 000 proyectos.");
 

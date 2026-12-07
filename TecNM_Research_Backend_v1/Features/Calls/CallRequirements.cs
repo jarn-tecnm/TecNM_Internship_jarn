@@ -40,7 +40,7 @@ public record CallRequirementResponse(long Id, long CallId, string Title, string
 
 public class CallRequirementsService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
-    public static IQueryable<CallsRequirements> Read(AppDbContext db) => db.CallsRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
+    public static IQueryable<CallsRequirements> Read(AppDbContext db) => db.CallsRequirements.AsNoTracking().OrderBy(e => e.DisplayOrder).ThenBy(e => e.Title).ThenBy(e => e.Id);
     public static readonly Expression<Func<CallsRequirements, CallRequirementResponse>> Projection = e => new CallRequirementResponse(e.Id, e.CallId, e.Title, e.Description, e.IsRequired, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.DeletedAt);
     private async Task ParentAsync(long callId, CancellationToken ct)
     {

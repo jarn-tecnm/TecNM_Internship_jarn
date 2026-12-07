@@ -44,12 +44,15 @@ function localTime(value) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 }
 
+export const isCodeField = key => /code$/i.test(key)
+
 export function formValues(fields, row = {}, groups = {}) {
   return Object.fromEntries(fields.map(([key, , type, opts = {}]) => {
     const value = row[key]
     if (type === 'roles') return [key, row.roles?.map(role => role.id) || []]
     if (type === 'group') return [key, formValues(groups[key], value || {})]
     if (type === 'datetime-local') return [key, value ? localTime(value) : '']
+    if (type === 'text' && isCodeField(key)) return [key, String(value ?? opts.defaultValue ?? '').toUpperCase()]
     return [key, value ?? opts.defaultValue ?? (type === 'checkbox' ? false : '')]
   }))
 }
@@ -68,6 +71,7 @@ export function requestValues(fields, values, groups = {}) {
       if (Number.isFinite(date.getTime())) body[key] = date.toISOString()
     } else if (type === 'roles') body[key] = value.map(Number)
     else if (opts.numeric) body[key] = Number(value)
+    else if (type === 'text' && isCodeField(key)) body[key] = String(value).trim().toUpperCase()
     else body[key] = typeof value === 'string' ? value.trim() : value
   }
   return body
@@ -115,7 +119,7 @@ const wordLabels = {
   amount: 'Importe', approvedAmount: 'Importe aprobado', awardedOn: 'Fecha de asignación',
   bibliographicCitation: 'Cita bibliográfica', call: 'Convocatoria', callId: 'Convocatoria', callTypeId: 'Tipo de convocatoria',
   changeReason: 'Motivo del cambio', committeeRoleId: 'Rol en el comité', contribution: 'Contribución',
-  degreeLevelId: 'Nivel de estudios', degreeTitle: 'Título obtenido', displayOrder: 'Orden de presentación',
+  degreeLevelId: 'Nivel de estudios', degreeTitle: 'Título obtenido', displayOrder: 'Orden',
   employeeNumber: 'Número de empleado', externalUrl: 'Enlace externo', fundingId: 'Financiamiento',
   graduationYear: 'Año de graduación', isCorrespondingAuthor: 'Autor de correspondencia', isLeader: 'Responsable',
   levelId: 'Nivel de consolidación', milestonesProgressPercentage: 'Avance de hitos',
@@ -127,11 +131,11 @@ const wordLabels = {
   supplierName: 'Proveedor', unitCost: 'Costo unitario', userId: 'Usuario', deletedAt: 'Fecha de baja',
   sourceAttemptId: 'Intento de acceso', sha256: 'Huella digital', from: 'Desde', to: 'Hasta',
   revision: 'Revisión', year: 'Año', subject: 'Asunto', date: 'Fecha', time: 'Hora', expiresAt: 'Vencimiento',
-  members: 'Integrantes', decisions: 'Resoluciones', reviews: 'Dictámenes', result: 'Resultado', budgetItems: 'Partidas presupuestales',
+  before: 'Antes', after: 'Después', members: 'Integrantes', decisions: 'Resoluciones', reviews: 'Dictámenes', result: 'Resultado', budgetItems: 'Partidas presupuestales',
   categoryId: 'Categoría', size: 'Tamaño', isDeleted: 'Dado de baja', isPublished: 'Publicado', publishedAt: 'Publicación',
 }
 const auditActions = {
-  create: 'Alta', update: 'Actualización', delete: 'Baja', restore: 'Restauración', activate: 'Activación',
+  create: 'Alta', update: 'Actualización', rename: 'Cambio de nombre', delete: 'Baja', restore: 'Restauración', activate: 'Activación',
   deactivate: 'Desactivación', assign_role: 'Asignación de rol', revoke_role: 'Revocación de rol',
   reset_password: 'Restablecimiento de contraseña', status_change: 'Cambio de estado', upload: 'Carga', submit: 'Envío',
 }
@@ -146,6 +150,14 @@ const auditEntities = {
   submissions: 'Envíos', reviews: 'Dictámenes', academic_decisions: 'Resoluciones académicas',
   outputs: 'Productos', objectives: 'Objetivos', milestones: 'Hitos', activities: 'Actividades',
   budget_items: 'Partidas presupuestales', funding: 'Financiamiento', expenses: 'Gastos',
+  organization_types: 'Tipos de organización', organizations: 'Organizaciones', academic_programs: 'Programas académicos',
+  academic_fields: 'Campos académicos', degree_levels: 'Grados académicos', academic_group_levels: 'Niveles de cuerpos académicos',
+  call_types: 'Tipos de convocatoria', document_types: 'Tipos de archivo', currencies: 'Monedas',
+  budget_categories: 'Rubros de presupuesto', funding_sources: 'Fuentes de financiamiento', researchers_roles: 'Roles de investigadores',
+  project_statuses: 'Estados de proyectos', objective_statuses: 'Estados de objetivos', milestone_statuses: 'Estados de hitos',
+  activity_statuses: 'Estados de actividades', research_outputs_types: 'Tipos de producto de investigación',
+  committee_roles: 'Roles de comité', review_outcomes: 'Resultados de dictamen', review_statuses: 'Estados de dictamen',
+  academic_authorization_statuses: 'Estados de autorización académica', roles: 'Roles de acceso', permissions: 'Permisos de acceso',
 }
 
 const valueLabels = {
@@ -219,9 +231,9 @@ export function formatValue(value, key) {
 }
 
 export function optionLabel(row) {
-  const name = [row.givenName, row.familyName].filter(Boolean).join(' ')
-  const title = row.researchLineName || row.organizationName || row.label || row.displayName || row.userDisplayName || row.researcherName || row.userName ||
-    row.name || name || row.title || row.description || row.applicationNumber || row.referenceNumber ||
+  const name = [row.familyName, row.givenName].filter(Boolean).join(' ')
+  const title = row.researchLineName || row.organizationName || row.label || name || row.displayName || row.userDisplayName || row.researcherName || row.userName ||
+    row.name || row.title || row.description || row.applicationNumber || row.referenceNumber ||
     row.studentNumber || row.orcid || row.originalFileName || row.subject
   const code = row.folio || row.referenceCode || row.studentNumber || row.applicationNumber || row.referenceNumber || row.code
   return [code === title ? '' : code, title].filter(Boolean).join(' · ') || 'Referencia sin nombre'

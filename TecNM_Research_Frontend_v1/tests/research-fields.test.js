@@ -53,3 +53,25 @@ test('research line form keeps academic field as a filter and submits the select
   assert.equal(referenceSource('academic-fields', {})?.path, '/reference-data/academic-fields/options')
   assert.deepEqual(requestValues(fields, { academicFieldId: '5', researchLineId: '19' }), { researchLineId: 19 })
 })
+
+test('code fields normalize to uppercase while a person is displayed with surnames first', async () => {
+  const { optionLabel } = await import('../src/features/research/shared/fields.js')
+  const fields = [['code', 'Código', 'text'], ['name', 'Nombre', 'text']]
+  assert.deepEqual(formValues(fields, { code: 'tecnm-01', name: 'Investigación' }), { code: 'TECNM-01', name: 'Investigación' })
+  assert.deepEqual(requestValues(fields, { code: ' abc-02 ', name: 'Mixto' }), { code: 'ABC-02', name: 'Mixto' })
+  assert.equal(optionLabel({ givenName: 'Ana', familyName: 'Cruz Ruiz' }), 'Cruz Ruiz Ana')
+})
+
+test('table sorts by numeric values, booleans, chronological dates and visible labels', async () => {
+  const { orderRows } = await import('../src/features/research/shared/tableOrdering.js')
+  const rows = [
+    { id: 1, displayOrder: 10, isActive: false, createdAt: '2026-12-02T01:00:00Z', organizationId: 3 },
+    { id: 2, displayOrder: 2, isActive: true, createdAt: '2026-12-02T02:00:00+02:00', organizationId: 7 },
+    { id: 3, displayOrder: null, isActive: false, createdAt: null, organizationId: null },
+  ]
+  const ids = key => orderRows(rows, key, false, '/projects', { 'organizations:3': 'Zeta', 'organizations:7': 'Álamo' }).map(row => row.id)
+  assert.deepEqual(ids('displayOrder'), [2, 1, 3])
+  assert.deepEqual(ids('createdAt'), [2, 1, 3])
+  assert.deepEqual(ids('organizationId'), [2, 1, 3])
+  assert.deepEqual(orderRows(rows, 'isActive', true, '/projects').map(row => row.id), [2, 1, 3])
+})
