@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 const props = defineProps({
@@ -71,7 +72,7 @@ onBeforeUnmount(closeEffects)
           :aria-labelledby="titleId" tabindex="-1" @keydown="handleKey">
           <div class="tecnm-modal-header">
             <h3 :id="titleId" class="tecnm-modal-title"><slot name="title">{{ title }}</slot></h3>
-            <button v-if="closable" type="button" class="tecnm-modal-close" aria-label="Cerrar" @click="close">&times;</button>
+            <ResearchAction icon="close" label="Cerrar" v-if="closable" type="button" class="tecnm-modal-close" @click="close" />
           </div>
           <div class="tecnm-card-body research-modal-body"><slot /></div>
           <div v-if="$slots.footer" class="tecnm-modal-footer"><slot name="footer" /></div>

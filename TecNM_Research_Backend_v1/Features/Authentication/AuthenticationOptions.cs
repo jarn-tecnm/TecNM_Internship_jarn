@@ -4,7 +4,6 @@ namespace TecNM.Research.Features.Authentication;
 
 public sealed class LoginControlOptions
 {
-    public bool Enabled { get; set; }
     public string PortalUrl { get; set; } = "";
     public string AuthorizeUrl { get; set; } = "";
     public string ExchangeUrl { get; set; } = "";
@@ -12,6 +11,18 @@ public sealed class LoginControlOptions
     public string ApiKey { get; set; } = "";
     public int ExchangeTimeoutSeconds { get; set; } = 10;
     public int MaxResponseBytes { get; set; } = 65536;
+
+    public bool IsConfigured() =>
+        SecureUrl(PortalUrl, out var portal) && portal.AbsolutePath == "/" &&
+        SecureUrl(AuthorizeUrl, out var authorize) && SecureUrl(ExchangeUrl, out var exchange) &&
+        authorize.Authority == portal.Authority && exchange.Authority == portal.Authority &&
+        authorize.AbsolutePath == "/api/modules/authorize" && exchange.AbsolutePath == "/api/modules/exchange" &&
+        ModuleId != Guid.Empty && AccessCookies.IsHex(ApiKey, 64) &&
+        ExchangeTimeoutSeconds is >= 1 and <= 30 && MaxResponseBytes is >= 1024 and <= 65536;
+
+    internal static bool SecureUrl(string value, out Uri uri) =>
+        Uri.TryCreate(value, UriKind.Absolute, out uri!) && uri.Scheme == "https" &&
+        uri.Host.Length > 0 && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.Query.Length == 0;
 }
 public sealed class ResearchAccessOptions
 {
@@ -41,26 +52,15 @@ public sealed class AuthenticationOptionsValidator(IOptions<ResearchAccessOption
     public ValidateOptionsResult Validate(string? name, LoginControlOptions o)
     {
         var a = local.Value;
-        bool Https(string value, out Uri uri) => Uri.TryCreate(value, UriKind.Absolute, out uri!) && uri.Scheme == "https"
-            && string.IsNullOrEmpty(uri.UserInfo) && string.IsNullOrEmpty(uri.Fragment) && string.IsNullOrEmpty(uri.Query);
         if (a.LocalSessionIdleMinutes <= 0 || a.LocalSessionIdleMinutes > a.LocalSessionAbsoluteMinutes
             || a.LocalSessionAbsoluteMinutes > 1440 || a.CorrelationLifetimeSeconds is < 30 or > 120
             || a.ActivityWriteIntervalSeconds is < 0 or > 60 || a.ReturnPathLifetimeMinutes is < 1 or > 30
             || a.IdentityProvider != "tecnm-logincontrol" || a.AssignRolesOnProvision
             || a.CallbackPath != AccessCookies.CallbackPath || !NavigationPaths.IsAllowed(a.DefaultReturnPath))
             return ValidateOptionsResult.Fail("Configuración local de autenticación inválida.");
-        if ((!Https(a.PublicOrigin, out var origin) && (!transport.LocalHttp || o.Enabled))
+        if ((!LoginControlOptions.SecureUrl(a.PublicOrigin, out var origin) && !transport.LocalHttp)
             || origin.AbsolutePath != "/" || origin.UserInfo.Length > 0 || origin.Query.Length > 0 || origin.Fragment.Length > 0)
-            return ValidateOptionsResult.Fail("ResearchAccess:PublicOrigin debe ser HTTPS, excepto en Development local sin LoginControl.");
-        if (!o.Enabled) return ValidateOptionsResult.Success;
-        if (!Https(o.PortalUrl, out var portal) || portal.AbsolutePath != "/"
-            || !Https(o.AuthorizeUrl, out var authorize) || !Https(o.ExchangeUrl, out var exchange)
-            || authorize.GetLeftPart(UriPartial.Authority) != portal.GetLeftPart(UriPartial.Authority)
-            || exchange.GetLeftPart(UriPartial.Authority) != portal.GetLeftPart(UriPartial.Authority)
-            || authorize.AbsolutePath != "/api/modules/authorize" || exchange.AbsolutePath != "/api/modules/exchange"
-            || o.ModuleId == Guid.Empty || !AccessCookies.IsHex(o.ApiKey, 64)
-            || o.ExchangeTimeoutSeconds is < 1 or > 30 || o.MaxResponseBytes is < 1024 or > 65536)
-            return ValidateOptionsResult.Fail("Configuración de LoginControl incompleta o inválida. Revisa el secreto y las URLs del módulo.");
+            return ValidateOptionsResult.Fail("ResearchAccess:PublicOrigin debe ser HTTPS, excepto en Development local.");
         return ValidateOptionsResult.Success;
     }
 }

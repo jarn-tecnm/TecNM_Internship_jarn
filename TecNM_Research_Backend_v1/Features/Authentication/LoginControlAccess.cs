@@ -18,10 +18,14 @@ namespace TecNM.Research.Features.Authentication;
 public sealed class LoginControlAccessController(LoginControlAccess access, IOptions<LoginControlOptions> settings,
     IOptions<ResearchAccessOptions> local, IDataProtectionProvider protection) : ControllerBase
 {
+    [HttpGet("options")]
+    public IActionResult Options() => Ok(new { localLoginEnabled = true, loginControlEnabled = true });
+
     [HttpGet("start")]
     public IActionResult Start([FromQuery] string? returnUrl)
     {
-        if (!settings.Value.Enabled) return Problem(statusCode: 503, title: "El acceso institucional no está configurado.");
+        if (!settings.Value.IsConfigured()) return Redirect("/auth/error?reason=general_unconfigured");
+        if (!Request.IsHttps) return Redirect("/auth/error?reason=general_https_required");
         var path = returnUrl ?? local.Value.DefaultReturnPath;
         if (Request.Query.Any(x => x.Key != "returnUrl" || x.Value.Count != 1) || !NavigationPaths.IsAllowed(path)) return BadRequest();
         if (User.Identity?.IsAuthenticated == true) return Redirect(path);
@@ -35,7 +39,8 @@ public sealed class LoginControlAccessController(LoginControlAccess access, IOpt
     public async Task<IActionResult> Receive(CancellationToken ct)
     {
         Response.Headers["Referrer-Policy"] = "no-referrer";
-        if (!settings.Value.Enabled) return Problem(statusCode: 503, title: "El acceso institucional no está configurado.");
+        if (!settings.Value.IsConfigured()) return Redirect("/auth/error?reason=general_unconfigured");
+        if (!Request.IsHttps) return Redirect("/auth/error?reason=general_https_required");
         var q = Request.Query;
         if (q.Any(x => x.Value.Count != 1 || x.Key is not ("ticket" or "code" or "state"))) return Invalid();
         if (q.Count == 1 && AccessCookies.IsHex(q["ticket"], 64))
@@ -57,7 +62,7 @@ public sealed class LoginControlAccessController(LoginControlAccess access, IOpt
 public sealed class LoginControlAccess(AppDbContext db, LocalIdentity identities, LocalSessions sessions,
     LoginControlClient central, IOptions<LoginControlOptions> provider, IOptions<ResearchAccessOptions> settings,
     IDataProtectionProvider protection, ICurrentActor actor, AuthEvents events, TimeProvider clock,
-    ILogger<LoginControlAccess> logger)
+    ILogger<LoginControlAccess> logger, LocalAccounts accounts, ResearchTransport transport)
 {
     public async Task<string> BeginAsync(HttpContext context, string ticket, CancellationToken ct)
     {
@@ -120,6 +125,18 @@ public sealed class LoginControlAccess(AppDbContext db, LocalIdentity identities
                         .ExecuteUpdateAsync(s => s.SetProperty(a => a.Status, "succeeded").SetProperty(a => a.CompletedAt, clock.GetUtcNow().UtcDateTime)
                             .SetProperty(a => a.ResolvedUserId, user.Id), ct);
                     if (changed != 1) throw new AccessRejected("invalid_attempt");
+                    if (await accounts.RequiresSecondFactorAsync(user.Id, ct))
+                    {
+                        await accounts.LockAsync(user.Id, ct);
+                        var pending = await accounts.CreateLoginChallengeAsync(user, attempt.Id, clock.GetUtcNow().UtcDateTime, ct);
+                        if (pending is null) throw new AccessRejected("verification_rate_limited");
+                        await db.SaveChangesAsync(ct);
+                        await tx.CommitAsync(ct);
+                        context.Response.Cookies.Delete(AccessCookies.Return, AccessCookies.Options());
+                        try { await accounts.SendLoginCodeAsync(context, transport, pending.Value, attempt.Id, ct); }
+                        catch (ApiFault) { return "/auth/error?reason=verification_delivery_failed"; }
+                        return "/auth/login?verificar=1";
+                    }
                     if (LocalSessions.SessionId(context.User) is Guid previous)
                     {
                         var replaced = await db.Set<UserSession>().SingleOrDefaultAsync(s => s.Id == previous && s.UserId == user.Id && s.RevokedAt == null, ct);
@@ -149,6 +166,11 @@ public sealed class LoginControlAccess(AppDbContext db, LocalIdentity identities
             if (e.Reason == "integration_error") logger.LogError("Revisar configuración/contrato de LoginControl ({CorrelationId}).", attempt.CorrelationId);
             await FailAsync(attempt.Id, attempt.CorrelationId, e.Reason, ct);
             return "/auth/error?reason=" + e.Reason;
+        }
+        catch (ApiFault)
+        {
+            await FailAsync(attempt.Id, attempt.CorrelationId, "verification_email_invalid", ct);
+            return "/auth/error?reason=verification_email_invalid";
         }
         catch (Exception e) when (DatabaseErrors.IsDatabase(e) || e is OperationCanceledException)
         {

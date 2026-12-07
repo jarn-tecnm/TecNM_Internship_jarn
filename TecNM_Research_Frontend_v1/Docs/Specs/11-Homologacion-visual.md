@@ -18,3 +18,5 @@ Investigación y Residencias forman parte de la plataforma TecNM Monclova. El di
 - En una pantalla estrecha, abrir el menú, identificar la ruta activa y desplazar una tabla ancha dentro de su contenedor. La cabecera y acciones se adaptan al espacio.
 - Abrir un alta breve con teclado, comprobar foco y cierre, y regresar al control que abrió el diálogo. Probar la cancelación de una edición modificada y la confirmación de una baja.
 - Comprobar las etiquetas de estado y el formato de fecha. Verificar el acceso público y los enlaces de trabajo con la sesión de pruebas.
+
+Mostrar una etiqueta encima del buscador en los filtros. Las acciones reutilizan íconos Lucide con nombre accesible y ayuda al pasar el puntero. Las fechas con hora muestran primero la fecha y después la hora con la indicación CDMX. Una fecha de calendario ocupa un renglón.

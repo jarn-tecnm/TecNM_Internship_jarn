@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { ref } from 'vue'
 import DownloadButton from '../shared/DownloadButton.vue'
 import ResearchTable from '../shared/ResearchTable.vue'
@@ -13,7 +14,7 @@ function search() { code.value = query.value.trim() }
     <form class="research-actions" @submit.prevent="search">
       <label for="template-code">Código de plantilla</label>
       <input id="template-code" v-model="query" maxlength="80" required>
-      <button type="submit" class="tecnm-btn tecnm-btn-secondary">Consultar versiones</button>
+      <ResearchAction icon="search" label="Consultar versiones" type="submit" class="tecnm-btn tecnm-btn-secondary" />
     </form>
     <ResearchTable v-if="code" :key="code" :path="'/document-templates/versions/' + encodeURIComponent(code)"
       :columns="['name', 'code', 'versionNumber', 'isCurrent', 'originalFileName']">

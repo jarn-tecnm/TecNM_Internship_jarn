@@ -7,11 +7,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace TecNM.Research.Features.Authentication;
 
-public sealed class LocalLoginOptions
-{
-    public bool Enabled { get; set; }
-}
-
 public sealed class ResearchMailOptions
 {
     public string Host { get; set; } = "";
@@ -54,11 +49,24 @@ public interface IResearchAuthMail
     Task SendAsync(string recipient, string subject, string message, CancellationToken ct);
 }
 
-public sealed class ResearchAuthMail(IOptions<ResearchMailOptions> settings) : IResearchAuthMail
+public sealed class ResearchAuthMail(IOptions<ResearchMailOptions> settings, IWebHostEnvironment environment,
+    TimeProvider clock, ILogger<ResearchAuthMail> logger) : IResearchAuthMail
 {
     public async Task SendAsync(string recipient, string subject, string message, CancellationToken ct)
     {
+        try { await SendSmtpAsync(recipient, subject, message, ct); }
+        catch (Exception ex) when (environment.IsDevelopment() && !ct.IsCancellationRequested)
+        {
+            ct.ThrowIfCancellationRequested();
+            var path = await SaveDevelopmentCopyAsync(recipient, subject, message, ct);
+            logger.LogWarning("Correo de Investigación guardado en {Path} por fallo SMTP ({ErrorType}).", path, ex.GetType().Name);
+        }
+    }
+
+    private async Task SendSmtpAsync(string recipient, string subject, string message, CancellationToken ct)
+    {
         var options = settings.Value;
+        if (!options.IsConfigured()) throw new InvalidOperationException("Configura ResearchMail para enviar correo SMTP.");
         using var mail = new MimeMessage();
         mail.From.Add(MailboxAddress.Parse(options.From));
         mail.To.Add(MailboxAddress.Parse(recipient));
@@ -73,6 +81,25 @@ public sealed class ResearchAuthMail(IOptions<ResearchMailOptions> settings) : I
         if (!string.IsNullOrWhiteSpace(options.Username))
             await client.AuthenticateAsync(options.Username, options.Password, timeout.Token);
         await client.SendAsync(mail, timeout.Token);
-        await client.DisconnectAsync(true, timeout.Token);
+        // Al recibir aceptación SMTP, un fallo al cerrar la conexión no cambia el envío.
+        try { await client.DisconnectAsync(true, timeout.Token); }
+        catch (Exception ex) when (ex is IOException or MailKit.ProtocolException or OperationCanceledException) { }
+    }
+
+    private async Task<string> SaveDevelopmentCopyAsync(string recipient, string subject, string message, CancellationToken ct)
+    {
+        var localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localData))
+            throw new IOException("No está disponible el directorio privado de datos del usuario.");
+        var directory = Path.Combine(localData, "TecNM", "Research", "correos-desarrollo");
+        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(directory);
+        else Directory.CreateDirectory(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var now = clock.GetUtcNow();
+        var path = Path.Combine(directory, $"{now:yyyyMMddTHHmmssfff}-{Guid.NewGuid():N}.txt");
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        await using var output = new StreamWriter(new FileStream(path, options));
+        await output.WriteAsync($"Fecha (UTC): {now:O}\nPara: {recipient}\nAsunto: {subject}\n\n{message}\n".AsMemory(), ct);
+        return path;
     }
 }

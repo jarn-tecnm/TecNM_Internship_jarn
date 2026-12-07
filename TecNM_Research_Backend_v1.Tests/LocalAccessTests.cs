@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.WebUtilities;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -18,7 +19,7 @@ public sealed class LocalAccessTests
     public async Task Admin_requires_email_code_before_session_and_code_cannot_be_reused()
     {
         var mail = new CapturedMail();
-        using var app = new AuthTestApp { EnableLoginControl = false, EnableLocalLogin = true, Mail = mail, TestEnvironment = "Production" };
+        using var app = new AuthTestApp { ProvideLoginControlSettings = false, Mail = mail, TestEnvironment = "Production" };
         app.Reset();
         var admin = await CreateUser(app, "administrator");
         using var browser = app.Browser();
@@ -56,7 +57,7 @@ public sealed class LocalAccessTests
     public async Task Local_user_can_sign_in_and_reset_link_replaces_password_and_revokes_session()
     {
         var mail = new CapturedMail();
-        using var app = new AuthTestApp { EnableLoginControl = false, EnableLocalLogin = true, Mail = mail };
+        using var app = new AuthTestApp { ProvideLoginControlSettings = false, Mail = mail };
         app.Reset();
         var user = await CreateUser(app, "researcher");
         using var browser = app.Browser();
@@ -88,6 +89,40 @@ public sealed class LocalAccessTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await resetBrowser.GetAsync("/api/v1/session/me")).StatusCode);
     }
 
+    [Fact]
+    public async Task Privileged_general_access_uses_email_verification_before_creating_session()
+    {
+        var mail = new CapturedMail();
+        using var app = new AuthTestApp { Mail = mail };
+        app.Reset();
+        using var browser = app.Browser();
+        await app.Database(async db =>
+        {
+            var user = new Users { IdentityProvider = "tecnm-logincontrol", ExternalSubject = app.Central.User.Id.ToString("D"),
+                Email = app.Central.User.PrimaryEmail, GivenName = "Prueba", FamilyName = "Institucional", IsActive = true };
+            db.Users.Add(user);
+            await db.SaveChangesAsync();
+            var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
+            db.UsersRoles.Add(new() { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            return await db.SaveChangesAsync();
+        });
+
+        var start = await browser.GetAsync("/api/v1/session/logincontrol?ticket=" + new string('1', 64));
+        var state = QueryHelpers.ParseQuery(start.Headers.Location!.Query)["state"].ToString();
+        var callback = await browser.GetAsync("/api/v1/session/logincontrol?code=" + new string('2', 64) + "&state=" + state);
+        Assert.Equal("/auth/login?verificar=1", callback.Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/api/v1/session/me")).StatusCode);
+
+        var code = Regex.Match(mail.Body, @"\b[0-9]{8}\b").Value;
+        Assert.Equal(8, code.Length);
+        using var other = app.Browser();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(other, await Csrf(other), "local-login/verify", new { code })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(browser, await Csrf(browser), "local-login/verify", new { code })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/api/v1/session/me")).StatusCode);
+        Assert.True(await app.Database(db => db.Set<UserSession>().AnyAsync(s => s.SourceAttemptId != null && !s.PasswordAuthenticated
+            && s.SecondFactorVerified && db.Users.Any(u => u.Id == s.UserId && u.ExternalSubject == app.Central.User.Id.ToString("D")))));
+    }
+
     private static async Task<Users> CreateUser(AuthTestApp app, string roleCode, string? hash = null)
     {
         var user = new Users { IdentityProvider = LocalAccounts.Provider, ExternalSubject = Guid.NewGuid().ToString("D"),
@@ -116,15 +151,4 @@ public sealed class LocalAccessTests
         return await browser.SendAsync(request);
     }
 
-    private sealed class CapturedMail : IResearchAuthMail
-    {
-        public string Recipient { get; private set; } = "";
-        public string Body { get; private set; } = "";
-        public Task SendAsync(string recipient, string subject, string message, CancellationToken ct)
-        {
-            Recipient = recipient;
-            Body = message;
-            return Task.CompletedTask;
-        }
-    }
 }

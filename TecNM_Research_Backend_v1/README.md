@@ -372,7 +372,6 @@ Research permite ingresar con el correo y la contraseña individual de una cuent
 
    ```json
    {
-     "ResearchLocalLogin:Enabled": true,
      "ResearchMail:Host": "smtp.gmail.com",
      "ResearchMail:Port": 587,
      "ResearchMail:ImplicitTls": false,
@@ -382,7 +381,7 @@ Research permite ingresar con el correo y la contraseña individual de una cuent
    }
    ```
 
-   Conserva tu `ConnectionStrings:DefaultConnection` de desarrollo si ya la configuraste. Si una terminal anterior tiene activado `ResearchTestLogin__Enabled`, desactívalo antes de arrancar este flujo. Configura `LoginControl:Enabled=false` mientras se prueba el acceso local.
+   Conserva tu `ConnectionStrings:DefaultConnection`. Puedes omitir los valores de SMTP para pruebas sin envío. En Development, si el envío falla o SMTP no está configurado, el backend escribe un archivo por mensaje en `%LOCALAPPDATA%\TecNM\Research\correos-desarrollo` en Windows. La consola indica la ruta. Los archivos incluyen códigos o enlaces de prueba y deben permanecer en el equipo de desarrollo.
 
 3. Crea el primer administrador con un correo que puedas recibir y escribe su contraseña cuando la terminal la solicite. El comando se ejecuta en una terminal interactiva desde el backend.
 
@@ -411,6 +410,6 @@ Sustituye `123` por el ID de tu cuenta de pruebas. Producción rechaza la contra
 ### Producción
 
 - Sirve frontend y `/api` en el mismo origen HTTPS y configura `ResearchAccess__PublicOrigin` con ese origen. Si un proxy termina TLS, registra únicamente la IP real del proxy en `ReverseProxy__KnownProxies__0` y configura su reenvío de `X-Forwarded-Proto`. Persiste y protege `ResearchAccess__DataProtectionKeysPath`.
-- Configura `ConnectionStrings__DefaultConnection`, `ResearchLocalLogin__Enabled=true` y las claves `ResearchMail__Host`, `ResearchMail__Port`, `ResearchMail__ImplicitTls`, `ResearchMail__From`, `ResearchMail__Username` y `ResearchMail__Password` en el entorno protegido del servidor. Usa el servidor institucional cuando esté disponible, con STARTTLS o TLS implícito según el puerto. La API valida el certificado del servidor SMTP.
+- Configura `ConnectionStrings__DefaultConnection`, y las claves `ResearchMail__Host`, `ResearchMail__Port`, `ResearchMail__ImplicitTls`, `ResearchMail__From`, `ResearchMail__Username` y `ResearchMail__Password` en el entorno protegido del servidor. Usa el servidor institucional cuando esté disponible, con STARTTLS o TLS implícito según el puerto. La API valida el certificado del servidor SMTP.
 - Configura el primer administrador con el comando interactivo en el servidor usando el entorno de producción y `--no-launch-profile`. Las contraseñas habilitadas para producción requieren al menos 15 caracteres. Los códigos vencen a los cinco minutos, y solo se aceptan en el navegador que inició el acceso.
-- Comprueba el envío con la cuenta SMTP elegida. Configura y valida Login General con el portal real antes de abrir el acceso institucional. Para una cuenta privilegiada, el flujo institucional deberá acreditar la verificación adicional antes de conceder una sesión.
+- Comprueba el envío con la cuenta SMTP elegida. Configura y valida Login General con el portal real antes de abrir el acceso institucional. Para una cuenta privilegiada, ambos medios solicitan el código de Research antes de crear la sesión.

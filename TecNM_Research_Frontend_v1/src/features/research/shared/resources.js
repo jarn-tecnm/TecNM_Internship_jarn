@@ -1,6 +1,6 @@
 import { boolChoices } from './fields'
 
-export const search = ['search', 'Buscar', 'search']
+export const search = ['search', 'Buscar por palabra', 'search']
 export const includeDeleted = ['includeDeleted', 'Incluir bajas', 'select', { choices: boolChoices }]
 export const integer = (key, label, options = {}) => [key, label, 'number', { min: 1, numeric: true, ...options }]
 export const choice = (key, label, choices, options = {}) => [key, label, 'select', { choices, ...options }]

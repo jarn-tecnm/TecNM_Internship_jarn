@@ -1,5 +1,6 @@
 <script setup>
 import { useId } from 'vue'
+import ResearchDateTimeInput from './ResearchDateTimeInput.vue'
 import RoleSelect from './RoleSelect.vue'
 import ReferenceSelect from './ReferenceSelect.vue'
 import { documentTypes } from './researchApi'
@@ -42,6 +43,9 @@ const feedback = key => props.errors[(props.prefix + key).toLowerCase()]
         <input v-else-if="type === 'checkbox'" v-model="values[key]" type="checkbox" :id="inputId(key)">
         <input v-else-if="type === 'file'" class="tecnm-form-control" :id="inputId(key)" type="file" :accept="options.accept || documentTypes"
           :required="options.required && !values[key]" @change="values[key] = $event.target.files[0] || null">
+        <ResearchDateTimeInput v-else-if="type === 'datetime-local'" :id="inputId(key)" v-model="values[key]"
+          :required="options.required" :invalid="Boolean(feedback(key))"
+          :description="feedback(key) ? inputId(key) + '-feedback' : undefined" />
         <input class="tecnm-form-control" v-else v-model="values[key]" :type="type" :id="inputId(key)" :required="options.required"
           :maxlength="options.maxLength" :min="options.min" :max="options.max" :step="options.step"
           :aria-invalid="Boolean(feedback(key)) || undefined" :aria-describedby="feedback(key) ? inputId(key) + '-feedback' : undefined">

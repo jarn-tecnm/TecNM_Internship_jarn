@@ -1,5 +1,5 @@
 <script setup>
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { ref, useId, watch, onBeforeUnmount } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -24,6 +24,7 @@ const props = defineProps({
   },
 })
 
+const generatedId = useId()
 const emit = defineEmits(['update:modelValue', 'search', 'clear'])
 
 const internalSearch = ref(props.modelValue || '')
@@ -76,13 +77,13 @@ onBeforeUnmount(() => {
       v-if="showSearch"
       class="tecnm-form-group tecnm-mb-0 tecnm-search-box tecnm-search-standard-container"
     >
+      <label class="tecnm-field-label" :for="searchId || generatedId">Buscar por palabra</label>
       <input
-        :id="searchId || undefined"
+        :id="searchId || generatedId"
         :value="internalSearch"
         type="search"
         class="tecnm-form-control tecnm-search-standard-input"
         :placeholder="searchPlaceholder"
-        :aria-label="searchPlaceholder"
         autocomplete="off"
         @input="onInput"
         @keydown.enter.prevent="onKeydownEnter"
@@ -103,6 +104,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .tecnm-search-standard-container {
+  display: flex;
+  flex-direction: column;
+  gap: .25rem;
+  align-self: flex-start;
   margin-bottom: 0;
   flex: 1 1 240px;
   max-width: 360px;

@@ -17,6 +17,6 @@ Administración de cuenta propia o de otras cuentas administradoras se rige por 
 
 ## Acceso temporal
 
-En Development, con `ResearchTestLogin__Enabled=true`, `ResearchTestLogin__EnableUserAccounts=true`, LoginControl apagado y conexión y host de loopback, `POST /api/v1/session/test-login` acepta el correo de una cuenta activa local de rol no administrador y la contraseña fija `Temporal-2026`. La comparación del correo no distingue mayúsculas y los duplicados se rechazan. El usuario administrador de arranque utiliza las credenciales configuradas por variables de entorno. Las sesiones temporales usan cookies, protección CSRF, limitación de solicitudes y los roles de la cuenta real.
+Las cuentas activas con correo único pueden usar el acceso local con contraseña registrada en Research. La administración puede enviar un enlace de contraseña.
 
 La contraseña de pruebas es una regla fija del modo local. No hay una contraseña distinta por usuario ni un cambio de esquema para esta funcionalidad. El restablecimiento aplica la misma regla y obliga a volver a ingresar. Al apagar este modo, sus sesiones dejan de ser utilizables.

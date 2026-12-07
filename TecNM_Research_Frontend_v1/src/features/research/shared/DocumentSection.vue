@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { reference } from './resources'
@@ -114,8 +115,8 @@ async function change(row, visibility) {
       La carga requiere que tu cuenta pueda consultar los tipos documentales aplicables.
     </p>
     <div v-if="writable && !frozen && !open && (canUpload || stored)" class="research-actions">
-      <button type="button" class="tecnm-btn tecnm-btn-primary" @click="open = true">{{ stored ? 'Continuar asociación' : 'Adjuntar archivo' }}</button>
-      <button v-if="stored" type="button" class="tecnm-btn tecnm-btn-secondary" @click="stored = null; draftTitle = ''; message = ''">Usar otro archivo</button>
+      <ResearchAction icon="attach" :label="stored ? 'Continuar asociación' : 'Adjuntar archivo'" type="button" class="tecnm-btn tecnm-btn-primary" @click="open = true" />
+      <ResearchAction icon="reset" label="Usar otro archivo" v-if="stored" type="button" class="tecnm-btn tecnm-btn-secondary" @click="stored = null; draftTitle = ''; message = ''" />
     </div>
     <ResearchForm v-if="open" title="Asociar documento" submit-label="Guardar documento" :fields="fields" :row="{ title: draftTitle }" :context="context" :submit-request="associate"
       @saved="close(true)" @cancel="close()" @verify="revision++" />
@@ -123,8 +124,8 @@ async function change(row, visibility) {
       <template #actions="{ row }">
         <DownloadButton :path="path + '/' + row.id + '/download'" :name="row.originalFileName" />
         <template v-if="writable && !frozen">
-          <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, true)">{{ row.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
-          <button v-if="!row.isCurrent" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, false)">Hacer vigente</button>
+          <ResearchAction :icon="row.isVisible ? 'hide' : 'show'" :label="row.isVisible ? 'Ocultar' : 'Mostrar'" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, true)" />
+          <ResearchAction icon="confirm" label="Hacer vigente" v-if="!row.isCurrent" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="acting" @click="change(row, false)" />
         </template>
       </template>
     </ResearchTable>

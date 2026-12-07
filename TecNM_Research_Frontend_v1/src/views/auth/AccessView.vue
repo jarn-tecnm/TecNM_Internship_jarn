@@ -1,19 +1,28 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { passwordResetHash, returnAfterLogin } from '@/router'
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import apiClient from '@/services/api'
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
 const busy = ref(false), message = ref('')
-const options = ref(null)
 const username = ref(''), password = ref('')
-const testUsername = ref(''), testPassword = ref('')
 const code = ref(''), codeRequired = ref(false)
 const resetToken = ref(''), newPassword = ref(''), confirmation = ref(''), passwordChanged = ref(false)
 const showLocalLogin = computed(() => route.path === '/auth/login' || !auth.user)
-const showTestLogin = computed(() => showLocalLogin.value && options.value?.testLoginEnabled && !codeRequired.value)
+const generalVerification = computed(() => route.query.verificar === '1')
+const needsCode = computed(() => codeRequired.value || generalVerification.value)
+const generalReturnPath = computed(() => {
+  const target = returnAfterLogin(route.query.redirect)
+  return target.path === '/document-templates' ? target.path : '/dashboard'
+})
 const reasons = {
+  general_unconfigured: 'El portal de Inicio general todavía requiere los datos de conexión del TecNM.',
+  general_https_required: 'Para usar Inicio general, abre Investigación en la dirección institucional HTTPS.',
+  verification_email_invalid: 'La cuenta requiere un correo válido y único para confirmar el acceso.',
+  verification_rate_limited: 'Espera un minuto antes de solicitar otro código.',
+  verification_delivery_failed: 'No se pudo enviar el código. Intenta ingresar nuevamente.',
   invalid_request: 'La solicitud de acceso no es válida.', invalid_attempt: 'Este intento venció o ya fue utilizado.',
   access_denied: 'No tienes autorización para ingresar a Investigación desde el portal.',
   provider_unavailable: 'El servicio de acceso no está disponible temporalmente.',
@@ -25,14 +34,10 @@ const reasons = {
 const text = computed(() => {
   if (resetToken.value) return 'Define la contraseña de tu cuenta de Investigación.'
   if (passwordChanged.value) return 'Contraseña guardada. Ya puedes iniciar sesión.'
-  if (codeRequired.value) return 'Escribe el código de 8 dígitos que enviamos al correo de tu cuenta.'
+  if (needsCode.value) return 'Escribe el código de 8 dígitos para confirmar tu acceso.'
   if (typeof route.query.reason === 'string' && Object.hasOwn(reasons, route.query.reason))
     return reasons[route.query.reason]
   return 'Ingresa con tu cuenta de Investigación.'
-})
-onMounted(async () => {
-  try { options.value = (await apiClient.get('/v1/session/options')).data }
-  catch { options.value = null }
 })
 watch(() => route.hash, hash => {
   const match = passwordResetHash.exec(hash)
@@ -42,9 +47,9 @@ watch(() => route.hash, hash => {
   void router.replace({ path: route.path, query: route.query })
 }, { immediate: true })
 
-async function afterLogin() {
+async function afterLogin(destination = route.query.redirect) {
   if (auth.isAuthenticated && auth.status !== 'unavailable')
-    await router.replace(returnAfterLogin(route.query.redirect).fullPath)
+    await router.replace(returnAfterLogin(destination).fullPath)
   else if (auth.status !== 'unavailable') message.value = 'No fue posible confirmar la sesión.'
 }
 async function localLogin() {
@@ -52,20 +57,20 @@ async function localLogin() {
   message.value = ''
   passwordChanged.value = false
   try {
-    if (codeRequired.value) {
-      await auth.verifyLocalCode(code.value)
+    if (needsCode.value) {
+      const destination = await auth.verifyAccessCode(code.value)
       codeRequired.value = false
-      await afterLogin()
+      await afterLogin(destination ?? route.query.redirect)
     } else {
       codeRequired.value = await auth.loginLocally(username.value, password.value)
       if (!codeRequired.value) await afterLogin()
     }
   } catch (cause) {
     const status = cause.response?.status
-    if (status === 401) message.value = codeRequired.value
+    if (status === 401) message.value = needsCode.value
       ? 'El código es incorrecto, venció o ya fue utilizado.' : 'Usuario o contraseña incorrectos.'
-    else if (status === 404) message.value = 'El acceso con correo y contraseña no está habilitado.'
     else if (status === 429) message.value = 'Espera un minuto antes de volver a intentarlo.'
+    else if (status === 503) message.value = 'No fue posible confirmar el acceso. Revisa la disponibilidad del servicio de correo y del servidor.'
     else if (cause.response?.data?.code === 'account_switch_required') message.value = reasons.account_switch_required
     else message.value = 'No se pudo completar el acceso. Inténtalo nuevamente.'
   } finally {
@@ -98,24 +103,10 @@ async function setPassword() {
   }
 }
 
-async function testLogin() {
-  busy.value = true
+async function returnToLogin() {
+  codeRequired.value = false
   message.value = ''
-  try {
-    await auth.loginForTesting(testUsername.value, testPassword.value)
-    await afterLogin()
-  } catch (cause) {
-    const status = cause.response?.status
-    if (status === 401) message.value = 'Usuario o contraseña incorrectos.'
-    else if (cause.response?.data?.code === 'local_account_disabled') message.value = reasons.local_account_disabled
-    else if (status === 429) message.value = 'Demasiados intentos. Inténtalo de nuevo en un minuto.'
-    else if (cause.response?.data?.code === 'account_switch_required')
-      message.value = 'Cierra la sesión actual antes de cambiar de cuenta.'
-    else message.value = 'No fue posible iniciar la sesión de pruebas. Inténtalo nuevamente.'
-  } finally {
-    testPassword.value = ''
-    busy.value = false
-  }
+  if (generalVerification.value) await router.replace('/auth/login')
 }
 
 async function close() {
@@ -141,10 +132,10 @@ async function close() {
         <input id="research-confirm-password" v-model="confirmation" class="tecnm-form-control" type="password"
           autocomplete="new-password" maxlength="256" :disabled="busy" required>
       </div>
-      <button class="tecnm-btn tecnm-btn-primary" type="submit" :disabled="busy">Guardar contraseña</button>
+      <ResearchAction icon="confirm" label="Guardar contraseña" show-label class="tecnm-btn tecnm-btn-primary" type="submit" :busy="busy" :disabled="busy" />
     </form>
     <form v-else-if="showLocalLogin" class="tecnm-form-stack" @submit.prevent="localLogin">
-      <template v-if="!codeRequired">
+      <template v-if="!needsCode">
         <div class="tecnm-form-group">
           <label for="research-local-email">Correo</label>
           <input id="research-local-email" v-model="username" class="tecnm-form-control"
@@ -162,34 +153,17 @@ async function close() {
           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" maxlength="8" :disabled="busy" required>
       </div>
       <div class="research-actions">
-        <button class="tecnm-btn tecnm-btn-primary" type="submit" :disabled="busy">{{ codeRequired ? 'Verificar código' : 'Ingresar' }}</button>
-        <button v-if="codeRequired" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="busy"
-          @click="codeRequired = false; message = ''">Volver al ingreso</button>
+        <ResearchAction :icon="needsCode ? 'confirm' : 'login'" :label="needsCode ? 'Verificar código' : 'Ingresar'"
+          show-label class="tecnm-btn tecnm-btn-primary" type="submit" :busy="busy" :disabled="busy" />
+        <ResearchAction v-if="needsCode" icon="back" label="Volver al ingreso"
+          class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="returnToLogin" />
       </div>
     </form>
-    <details v-if="showTestLogin && !resetToken">
-      <summary>Acceso de pruebas</summary>
-      <form class="tecnm-form-stack" @submit.prevent="testLogin">
-        <div class="tecnm-form-group">
-          <label for="research-test-username">{{ options?.testUserAccountsEnabled ? 'Usuario o correo' : 'Usuario' }}</label>
-          <input id="research-test-username" v-model="testUsername" class="tecnm-form-control"
-            autocomplete="username" maxlength="320" :disabled="busy" required>
-        </div>
-        <div class="tecnm-form-group">
-          <label for="research-test-password">Contraseña</label>
-          <input id="research-test-password" v-model="testPassword" class="tecnm-form-control"
-            type="password" autocomplete="current-password" maxlength="256" :disabled="busy" required>
-        </div>
-        <div class="research-actions">
-          <button class="tecnm-btn tecnm-btn-primary" type="submit" :disabled="busy">Ingresar para pruebas</button>
-        </div>
-      </form>
-    </details>
-    <p v-if="options?.loginControlEnabled">Desde el portal institucional selecciona el módulo Investigación.</p>
-    <div class="research-actions">
-      <button v-if="options?.loginControlEnabled" class="tecnm-btn tecnm-btn-primary" :disabled="busy" @click="auth.start(returnAfterLogin(route.query.redirect).fullPath)">Continuar en LoginControl</button>
-      <button v-if="auth.user" class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="close">Cerrar sesión de Investigación</button>
+    <div v-if="!resetToken && !needsCode" class="research-actions">
+      <ResearchAction icon="open" label="Inicio general" show-label class="tecnm-btn tecnm-btn-secondary"
+        :disabled="busy" @click="auth.start(generalReturnPath)" />
+      <ResearchAction v-if="auth.user" icon="logout" label="Cerrar sesión de Investigación"
+        class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="close" />
     </div>
-    <p v-if="options?.loginControlEnabled" class="research-session-note">Cerrar Investigación no cierra LoginControl ni los demás módulos.</p>
   </section>
 </template>

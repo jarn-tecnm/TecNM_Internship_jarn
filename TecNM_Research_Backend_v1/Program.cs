@@ -99,8 +99,7 @@ app.MapGet("/api/v1/health/ready", Ready).AllowAnonymous();
 app.MapControllers();
 app.Run();
 
-static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys,
-    Microsoft.Extensions.Options.IOptions<LocalLoginOptions> localLogin, CancellationToken ct)
+static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys, CancellationToken ct)
 {
     try
     {
@@ -109,11 +108,8 @@ static async Task<IResult> Ready(AppDbContext db, IDataProtectionProvider keys,
         await db.Set<UserSession>().AsNoTracking().AnyAsync(ct);
         await db.Set<LoginAttempt>().AsNoTracking().AnyAsync(ct);
         await db.Set<AuthEvent>().AsNoTracking().AnyAsync(ct);
-        if (localLogin.Value.Enabled)
-        {
-            await db.Set<TecNM.Research.Entities.LocalCredential>().AsNoTracking().AnyAsync(ct);
-            await db.Set<TecNM.Research.Entities.LocalAccessChallenge>().AsNoTracking().AnyAsync(ct);
-        }
+        await db.Set<TecNM.Research.Entities.LocalCredential>().AsNoTracking().AnyAsync(ct);
+        await db.Set<TecNM.Research.Entities.LocalAccessChallenge>().AsNoTracking().AnyAsync(ct);
         return Results.Ok(new { status = "ok" });
     }
     catch { return Results.Json(new { status = "unavailable" }, statusCode: 503); }

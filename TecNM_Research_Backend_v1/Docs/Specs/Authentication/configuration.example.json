@@ -1,6 +1,5 @@
 {
   "LoginControl": {
-    "Enabled": true,
     "PortalUrl": "https://acceso.example.invalid/",
     "AuthorizeUrl": "https://acceso.example.invalid/api/modules/authorize",
     "ExchangeUrl": "https://acceso.example.invalid/api/modules/exchange",

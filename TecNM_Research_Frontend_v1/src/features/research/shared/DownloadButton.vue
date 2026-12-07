@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { download, errorMessage } from './researchApi'
 
@@ -17,6 +18,6 @@ async function save() {
 }
 </script>
 <template>
-  <button type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="save">{{ busy ? 'Descargando…' : label }}</button>
+  <ResearchAction icon="download" :label="busy ? 'Descargando…' : label" :busy="busy" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="save" />
   <small v-if="error" role="alert" class="research-field-error">{{ error }}</small>
 </template>

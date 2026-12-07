@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, ref, watch } from 'vue'
 import { formatValue, optionLabel, referenceSource } from './fields'
 import { errorMessage, isCanceled, read } from './researchApi'
@@ -70,6 +71,7 @@ function searchOptions() {
   page.value = 1
   term.value = query.value.trim()
 }
+const selectedDeadline = computed(() => known.value[String(props.modelValue)]?.closesAt)
 </script>
 
 <template>
@@ -82,15 +84,21 @@ function searchOptions() {
     <template v-else>
       <option v-if="pinned" :value="modelValue">{{ knownLabel }}</option>
       <option v-for="row in options" :key="row.id" :value="row.id">
-        {{ displayLabel(row) }}{{ row.closesAt ? ' · Cierra ' + formatValue(row.closesAt, 'closesAt') : '' }}
+        {{ displayLabel(row) }}
       </option>
     </template>
   </select>
+  <small v-if="selectedDeadline">Cierre
+    <time class="research-formatted-value research-expiration" :datetime="selectedDeadline">{{ formatValue(selectedDeadline, 'closesAt') }}</time>
+  </small>
   <div v-if="source?.path && !source.path.endsWith('/options') || source?.path?.startsWith('/reference-data/')"
     class="research-option-search">
-    <input class="tecnm-form-control" v-model="query" type="search" aria-label="Buscar opciones" placeholder="Buscar opciones" @keydown.enter.prevent="searchOptions">
-    <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="searchOptions">Buscar</button>
-    <button v-if="more" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="page++">Más opciones</button>
+    <label class="research-reference-search">
+      <span class="tecnm-field-label">Buscar opciones</span>
+      <input class="tecnm-form-control" v-model="query" type="search" placeholder="Buscar por palabra" @keydown.enter.prevent="searchOptions">
+    </label>
+    <ResearchAction icon="search" label="Buscar" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="searchOptions" />
+    <ResearchAction icon="next" label="Más opciones" v-if="more" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="page++" />
   </div>
   <small v-if="props.source && !source">Este selector requiere una lectura autorizada para tu cuenta.</small>
   <small v-else-if="loading" role="status">Cargando opciones…</small>

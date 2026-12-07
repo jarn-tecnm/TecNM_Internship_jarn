@@ -27,7 +27,7 @@ test('project selectors use the current parent without opening administrative di
 
 test('institutional date format preserves calendar dates and shows CDMX for instants', () => {
   assert.equal(formatValue('2026-11-01', 'startsOn'), '01/Noviembre/2026')
-  assert.match(formatValue('2026-11-01T02:30:00Z', 'submittedAt'), /^31\/Octubre\/2026 .*\(CDMX\)$/)
+  assert.match(formatValue('2026-11-01T02:30:00Z', 'submittedAt'), /^31\/Octubre\/2026\n.*\(CDMX\)$/)
 })
 
 test('institutional badges distinguish an inactive record from a hidden record', () => {

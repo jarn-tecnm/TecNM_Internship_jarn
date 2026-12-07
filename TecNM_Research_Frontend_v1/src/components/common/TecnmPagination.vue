@@ -1,4 +1,5 @@
 <script setup>
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { computed } from 'vue'
 
 const props = defineProps({
@@ -66,10 +67,10 @@ function setPage(p) {
         type="button"
         class="tecnm-pagination-btn"
         :disabled="currentPage <= 1"
-        aria-label="Página anterior"
+        aria-label="Página anterior" title="Página anterior"
         @click="setPage(currentPage - 1)"
       >
-        &laquo;
+        <ChevronLeft :size="16" aria-hidden="true" />
       </button>
 
       <template v-for="(p, idx) in pageList" :key="idx">
@@ -79,6 +80,7 @@ function setPage(p) {
           type="button"
           class="tecnm-pagination-btn"
           :class="{ active: p === currentPage }"
+          :title="`Página ${p}`" :aria-label="`Página ${p}`"
           :aria-current="p === currentPage ? 'page' : undefined"
           @click="setPage(p)"
         >
@@ -90,10 +92,10 @@ function setPage(p) {
         type="button"
         class="tecnm-pagination-btn"
         :disabled="currentPage >= totalPages"
-        aria-label="Página siguiente"
+        aria-label="Página siguiente" title="Página siguiente"
         @click="setPage(currentPage + 1)"
       >
-        &raquo;
+        <ChevronRight :size="16" aria-hidden="true" />
       </button>
     </div>
   </div>

@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from '@/composables/useConfirm'
@@ -336,24 +337,22 @@ const permittedDocumentTypes = computed(() => {
   <section class="research-page">
     <header class="tecnm-actions-bar">
       <div>
-        <router-link v-if="back" :to="back" class="research-back">Volver</router-link>
+        <ResearchAction icon="back" label="Volver" v-if="back" :to="back" class="research-back" />
         <h1 ref="heading" tabindex="-1" class="tecnm-page-title">{{ title }}</h1>
         <p v-if="config.subtitle && mode === 'list'" class="tecnm-page-subtitle">{{ config.subtitle }}</p>
       </div>
       <div v-if="mode === 'list' && (canCreate || actions.length)" class="tecnm-page-actions">
-        <button v-if="canCreate" class="tecnm-btn tecnm-btn-primary" type="button" @click="openCreate">
-          <span aria-hidden="true">＋</span> {{ config.createLabel || (config.key === 'projects' ? 'Nuevo proyecto' : 'Agregar registro') }}
-        </button>
-        <button v-for="action in actions" :key="action.label" type="button"
-          class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
+        <ResearchAction icon="add" :label="config.createLabel || (config.key === 'projects' ? 'Nuevo proyecto' : 'Agregar registro')" v-if="canCreate" class="tecnm-btn tecnm-btn-primary" type="button" @click="openCreate" />
+        <ResearchAction :icon="action.icon || 'confirm'" :label="action.label" v-for="action in actions" :key="action.label" type="button"
+          class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)" />
       </div>
       <div v-if="detail && record && !detailsError && (config.download || rowEditable(record) || actions.length)" class="tecnm-page-actions">
         <DownloadButton v-if="config.download" :path="fill(config.download, params)" :name="record.originalFileName" />
-        <button v-if="rowEditable(record) && config.edit" class="tecnm-btn tecnm-btn-primary" type="button" @click="openEdit">Editar</button>
-        <button v-if="!hasEditor && changeLifecycle(record) && config.active" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('active', !record.isActive)">{{ record.isActive ? 'Desactivar' : 'Activar' }}</button>
-        <button v-if="!hasEditor && changeLifecycle(record) && config.visibility" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('visibility', !record.isVisible)">{{ record.isVisible ? 'Ocultar' : 'Mostrar' }}</button>
-        <button v-if="!hasEditor && canRemove(record) && config.remove" class="tecnm-btn tecnm-btn-danger" type="button" :disabled="running" @click="remove(record)">Dar de baja</button>
-        <button v-for="action in actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)">{{ action.label }}</button>
+        <ResearchAction icon="edit" label="Editar" v-if="rowEditable(record) && config.edit" class="tecnm-btn tecnm-btn-primary" type="button" @click="openEdit" />
+        <ResearchAction :icon="record.isActive ? 'remove' : 'confirm'" :label="record.isActive ? 'Desactivar' : 'Activar'" v-if="!hasEditor && changeLifecycle(record) && config.active" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('active', !record.isActive)" />
+        <ResearchAction :icon="record.isVisible ? 'hide' : 'show'" :label="record.isVisible ? 'Ocultar' : 'Mostrar'" v-if="!hasEditor && changeLifecycle(record) && config.visibility" class="tecnm-btn tecnm-btn-secondary" type="button" :disabled="running" @click="toggleRecord('visibility', !record.isVisible)" />
+        <ResearchAction icon="remove" label="Dar de baja" v-if="!hasEditor && canRemove(record) && config.remove" class="tecnm-btn tecnm-btn-danger" type="button" :disabled="running" @click="remove(record)" />
+        <ResearchAction :icon="action.icon || 'confirm'" :label="action.label" v-for="action in actions" :key="action.label" type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="openAction(action)" />
       </div>
     </header>
     <nav v-if="linkOptions.length && (detail || !config.record)" class="research-section-nav" aria-label="Secciones">
@@ -364,8 +363,8 @@ const permittedDocumentTypes = computed(() => {
 
     <ResearchRead v-if="config.profile" path="/profiles/me" v-slot="{ data }">
       <div v-if="data?.researcherId || data?.studentId" class="research-actions">
-        <router-link v-if="data.researcherId" class="tecnm-btn tecnm-btn-primary" :to="'/investigadores/' + data.researcherId">Mi perfil de investigador</router-link>
-        <router-link v-if="data.studentId" class="tecnm-btn tecnm-btn-primary" :to="'/estudiantes/' + data.studentId">Mi perfil de estudiante</router-link>
+        <ResearchAction icon="detail" label="Mi perfil de investigador" v-if="data.researcherId" class="tecnm-btn tecnm-btn-primary" :to="'/investigadores/' + data.researcherId" />
+        <ResearchAction icon="detail" label="Mi perfil de estudiante" v-if="data.studentId" class="tecnm-btn tecnm-btn-primary" :to="'/estudiantes/' + data.studentId" />
       </div>
       <p v-else>Tu cuenta aún no tiene un perfil académico vinculado. Solicita el alta o la vinculación institucional.</p>
     </ResearchRead>
@@ -377,7 +376,7 @@ const permittedDocumentTypes = computed(() => {
     <template v-else-if="detail">
       <p v-if="detailLoading" role="status">Consultando detalle…</p>
       <p v-if="detailsError" role="alert" class="tecnm-alert tecnm-alert-danger">
-        {{ detailsError }} <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="revision++">Reintentar</button>
+        {{ detailsError }} <ResearchAction icon="reset" label="Reintentar" type="button" class="tecnm-btn tecnm-btn-secondary" @click="revision++" />
       </p>
       <section v-if="record && !detailsError" class="tecnm-card">
         <div class="tecnm-card-body">
@@ -413,17 +412,17 @@ const permittedDocumentTypes = computed(() => {
     <ResearchTable v-if="mode === 'list' && config.api && !config.report" :path="fullApi" :columns="rowColumns"
       :filters="filters" :context="context" :row-link="config.record ? rowPath : undefined" :revision="revision" sync-query>
       <template v-if="config.download || config.remove || config.restore || config.localDetails || config.activeFromList" #actions="{ row }">
-          <button v-if="config.localDetails" type="button" class="tecnm-btn tecnm-btn-secondary" @click="selected = row">Ver detalle</button>
+          <ResearchAction icon="detail" label="Ver detalle" v-if="config.localDetails" type="button" class="tecnm-btn tecnm-btn-secondary" @click="selected = row" />
           <DownloadButton v-if="config.download" :path="fill(config.download, { ...params, id: row.id })" :name="row.originalFileName" />
-          <button v-if="config.activeFromList && changeLifecycle(row) && !row.deletedAt" type="button"
+          <ResearchAction :icon="row.isActive ? 'remove' : 'confirm'" :label="row.isActive ? 'Desactivar' : 'Activar'" v-if="config.activeFromList && changeLifecycle(row) && !row.deletedAt" type="button"
             class="tecnm-btn tecnm-btn-sm" :class="row.isActive ? 'tecnm-btn-secondary' : 'tecnm-btn-success'"
-            :disabled="running" @click="toggleRecord('active', !row.isActive, row)">{{ row.isActive ? 'Desactivar' : 'Activar' }}</button>
-          <button v-if="canRemove(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-success"
-            :disabled="running" @click="remove(row, true)">Restaurar</button>
-          <button v-else-if="config.adminLifecycle && auth.isAdmin && route.query.includeDeleted === 'true' && row.isActive === false"
-            type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="checkProjectDeletion(row)">Revisar baja</button>
-          <button v-else-if="canRemove(row) && config.remove && (config.removeFromList || !config.record)" type="button" class="tecnm-btn tecnm-btn-danger"
-            :disabled="running" @click="remove(row)">{{ config.removeFromList ? 'Dar de baja' : 'Revocar' }}</button>
+            :disabled="running" @click="toggleRecord('active', !row.isActive, row)" />
+          <ResearchAction icon="reset" label="Restaurar" v-if="canRemove(row) && config.restore && row.deletedAt" type="button" class="tecnm-btn tecnm-btn-success"
+            :disabled="running" @click="remove(row, true)" />
+          <ResearchAction icon="detail" label="Revisar baja" v-else-if="config.adminLifecycle && auth.isAdmin && route.query.includeDeleted === 'true' && row.isActive === false"
+            type="button" class="tecnm-btn tecnm-btn-secondary" :disabled="running" @click="checkProjectDeletion(row)" />
+          <ResearchAction icon="remove" :label="config.removeFromList ? 'Dar de baja' : 'Revocar'" v-else-if="canRemove(row) && config.remove && (config.removeFromList || !config.record)" type="button" class="tecnm-btn tecnm-btn-danger"
+            :disabled="running" @click="remove(row)" />
       </template>
     </ResearchTable>
     <TemplateVersions v-if="config.templateVersions && mode === 'list'" />

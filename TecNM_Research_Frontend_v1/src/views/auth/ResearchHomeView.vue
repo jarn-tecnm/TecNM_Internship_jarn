@@ -1,4 +1,6 @@
 <script setup>
+import { formatValue } from '@/features/research/shared/fields'
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { adminLinks, workLinks } from '@/features/research/resources'
@@ -29,10 +31,10 @@ async function closeAll() {
     <p v-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">{{ error }}</p>
     <p v-if="pending" role="status">Tu identidad fue verificada. Falta asignar tus permisos en Investigación.</p>
     <p v-else>Roles: {{ auth.roleLabel }}</p>
-    <p v-if="auth.session">Vencimiento absoluto: {{ new Date(auth.session.expiresAt).toLocaleString('es-MX') }}</p>
+    <p v-if="auth.session">Vencimiento de la sesión <time class="research-formatted-value research-expiration" :datetime="auth.session.expiresAt">{{ formatValue(auth.session.expiresAt, 'expiresAt') }}</time></p>
     <div class="research-actions">
-      <router-link v-for="item in shortcuts" :key="item.to" class="tecnm-btn tecnm-btn-primary" :to="item.to">{{ item.label }}</router-link>
-      <button class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="closeAll">Cerrar mis sesiones de Investigación</button>
+      <ResearchAction icon="open" :label="item.label" show-label v-for="item in shortcuts" :key="item.to" class="tecnm-btn tecnm-btn-primary" :to="item.to" />
+      <ResearchAction icon="logout" label="Cerrar mis sesiones de Investigación" class="tecnm-btn tecnm-btn-secondary" :disabled="busy" @click="closeAll" />
     </div>
     <section v-if="auth.isAdmin" class="research-block">
       <h2>Gestión</h2>

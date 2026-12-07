@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { nextTick, ref, watch } from 'vue'
 import { useConfirm } from '@/composables/useConfirm'
 
@@ -61,14 +62,10 @@ function handleKey(event) {
       <div class="modal-card research-confirm-card">
         <div class="tecnm-modal-header">
           <h3 id="research-confirm-title" class="tecnm-modal-title">{{ confirmTitle }}</h3>
-          <button
+          <ResearchAction icon="close" label="Cerrar"
             type="button"
             class="tecnm-modal-close"
-            aria-label="Cerrar"
-            @click="handleCancel"
-          >
-            &times;
-          </button>
+            @click="handleCancel" />
         </div>
         <div class="tecnm-card-body research-confirm-body">
           <p id="research-confirm-message">
@@ -76,21 +73,15 @@ function handleKey(event) {
           </p>
         </div>
         <div class="tecnm-modal-footer">
-          <button
+          <ResearchAction icon="close" :label="confirmCancelText"
             type="button"
             ref="cancel"
             class="tecnm-btn tecnm-btn-secondary"
-            @click="handleCancel"
-          >
-            {{ confirmCancelText }}
-          </button>
-          <button
+            @click="handleCancel" />
+          <ResearchAction icon="confirm" :label="confirmOkText"
             type="button"
             class="tecnm-btn tecnm-btn-primary"
-            @click="handleOk"
-          >
-            {{ confirmOkText }}
-          </button>
+            @click="handleOk" />
         </div>
       </div>
     </div>

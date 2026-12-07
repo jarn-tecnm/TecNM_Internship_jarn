@@ -10,13 +10,6 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ResearchAccess__PublicOrigin": "http://localhost:5085"
       }
-    },
-    "ResearchHttps": {
-      "commandName": "Project",
-      "launchBrowser": true,
-      "launchUrl": "swagger/index.html",
-      "applicationUrl": "https://localhost:7185",
-      "environmentVariables": { "ASPNETCORE_ENVIRONMENT": "Development" }
     }
   }
 }

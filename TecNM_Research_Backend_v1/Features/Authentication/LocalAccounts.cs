@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -12,9 +13,14 @@ using TecNM.Research.Entities;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class LocalAccounts(AppDbContext db, IOptions<ResearchAccessOptions> access, IResearchAuthMail mail,
-    TimeProvider clock, AuthEvents events)
+    TimeProvider clock, AuthEvents events, IDataProtectionProvider protection)
 {
     public const string Provider = "tecnm-research-local";
+    internal const string IdentityProvider = "tecnm-research-development";
+    internal const string BootstrapSubject = "test-administrator";
+
+    public static Task LockAccountsAsync(AppDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(741025, 20261130)", ct);
     public const int CodeLifetimeSeconds = 300;
     private static readonly string[] PrivilegedRoles = ["administrator", "academic_authority", "committee_member"];
     private static readonly string[] PrivilegedPermissions = ["reviews.write", "academic.authorize", "reference_data.manage"];
@@ -94,6 +100,65 @@ public sealed class LocalAccounts(AppDbContext db, IOptions<ResearchAccessOption
         }
     }
 
+    // El mismo desafío sirve para ambos accesos. La prueba queda vinculada al intento institucional.
+    public async Task<(LocalAccessChallenge Challenge, string Proof, string Code)?> CreateLoginChallengeAsync(
+        Users user, Guid? sourceAttemptId, DateTime now, CancellationToken ct)
+    {
+        var email = user.Email.Trim();
+        if (!new EmailAddressAttribute().IsValid(email) ||
+            await ByEmail(email.ToLowerInvariant()).AnyAsync(u => u.Id != user.Id, ct))
+            throw new ApiFault(409, "Asigna un correo válido y único a la cuenta.");
+        var existing = db.Set<LocalAccessChallenge>().Where(c => c.UserId == user.Id && c.Purpose == "login");
+        if (await existing.AnyAsync(c => c.ExpiresAt > now.AddSeconds(CodeLifetimeSeconds - 60), ct))
+            return null;
+        await existing.ExecuteDeleteAsync(ct);
+        var proof = AccessCookies.NewState();
+        var code = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", CultureInfo.InvariantCulture);
+        var challenge = new LocalAccessChallenge
+        {
+            Id = Guid.NewGuid(), UserId = user.Id, Purpose = "login", Email = email,
+            ProofHash = LoginProofHash(proof, sourceAttemptId), CodeHash = AccessCookies.Hash(proof + code),
+            ExpiresAt = now.AddSeconds(CodeLifetimeSeconds)
+        };
+        db.Add(challenge);
+        events.Add("local_login_code_requested", "success", challenge.Id, user.Id);
+        return (challenge, proof, code);
+    }
+
+    public async Task SendLoginCodeAsync(HttpContext context, ResearchTransport transport,
+        (LocalAccessChallenge Challenge, string Proof, string Code) pending, Guid? sourceAttemptId, CancellationToken ct)
+    {
+        var (challenge, proof, code) = pending;
+        await SendAsync(challenge, "Código de acceso a Investigación",
+            $"Tu código es {code}. Vence en 5 minutos y solo se puede usar una vez. Si no lo solicitaste, ignora este correo.", ct);
+        var packed = Pack(challenge.Id, proof);
+        if (sourceAttemptId is Guid attemptId)
+            packed = "general." + LoginProofProtector().Protect(attemptId.ToString("N") + "." + packed);
+        context.Response.Cookies.Append(transport.ChallengeCookie, packed, transport.ChallengeOptions(CodeLifetimeSeconds));
+    }
+
+    public bool TryReadLoginProof(string? value, out Guid id, out string proof, out Guid? sourceAttemptId)
+    {
+        sourceAttemptId = null;
+        if (value?.StartsWith("general.", StringComparison.Ordinal) != true) return TryUnpack(value, out id, out proof);
+        id = default;
+        proof = "";
+        try
+        {
+            var unpacked = LoginProofProtector().Unprotect(value[8..]);
+            if (unpacked.Length != 130 || unpacked[32] != '.' ||
+                !Guid.TryParseExact(unpacked[..32], "N", out var attemptId)) return false;
+            sourceAttemptId = attemptId;
+            return TryUnpack(unpacked[33..], out id, out proof);
+        }
+        catch (CryptographicException) { return false; }
+    }
+
+    private IDataProtector LoginProofProtector() => protection.CreateProtector("Research.General.LoginChallenge.v1");
+
+    public static byte[] LoginProofHash(string proof, Guid? sourceAttemptId) =>
+        AccessCookies.Hash(sourceAttemptId is Guid attemptId ? $"{attemptId:N}:{proof}" : proof);
+
     public static string Pack(Guid id, string proof) => id.ToString("N") + "." + proof;
 
     public static bool TryUnpack(string? value, out Guid id, out string proof)
@@ -118,12 +183,11 @@ public sealed class LocalAccounts(AppDbContext db, IOptions<ResearchAccessOption
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts, LocalPassword passwords,
     LocalSessions sessions, ICurrentActor actor, AuthEvents events, TimeProvider clock, ResearchTransport transport,
-    IWebHostEnvironment environment, IOptions<LocalLoginOptions> settings) : ControllerBase
+    IWebHostEnvironment environment) : ControllerBase
 {
     [HttpPost("local-login")]
-    public async Task<IActionResult> Login(DevelopmentLoginRequest request, CancellationToken ct)
+    public async Task<IActionResult> Login(LocalLoginRequest request, CancellationToken ct)
     {
-        if (!settings.Value.Enabled) return NotFound();
         var email = request.Username.Trim().ToLowerInvariant();
         var matches = await accounts.ByEmail(email).AsNoTracking().OrderBy(u => u.Id).Take(2).ToListAsync(ct);
         var user = matches.Count == 1 ? matches[0] : null;
@@ -139,8 +203,8 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
         await accounts.LockAsync(user.Id, ct);
         var credential = await db.Set<LocalCredential>().FindAsync([user.Id], ct);
         if (credential is null || credential.PasswordHash != snapshot.PasswordHash || credential.LockedUntil > now ||
-            !await accounts.ByEmail(email).AnyAsync(u => u.Id == user.Id && u.IsActive && (u.IdentityProvider != DevelopmentLoginSettings.IdentityProvider ||
-                u.ExternalSubject != DevelopmentLoginSettings.BootstrapSubject), ct))
+            !await accounts.ByEmail(email).AnyAsync(u => u.Id == user.Id && u.IsActive && (u.IdentityProvider != LocalAccounts.IdentityProvider ||
+                u.ExternalSubject != LocalAccounts.BootstrapSubject), ct))
             return InvalidCredentials();
         if (await accounts.ByEmail(email).AnyAsync(u => u.Id != user.Id, ct)) return InvalidCredentials();
 
@@ -173,34 +237,29 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
             return SecurityProblems.Result(429, "rate_limited");
         }
 
+        var pending = await accounts.CreateLoginChallengeAsync(user, null, now, ct);
+        if (pending is null)
+        {
+            Response.Headers.RetryAfter = "60";
+            return SecurityProblems.Result(429, "rate_limited");
+        }
         credential.LastCodeAt = now;
-        await db.Set<LocalAccessChallenge>().Where(c => c.UserId == user.Id && c.Purpose == "login").ExecuteDeleteAsync(ct);
-        var proof = AccessCookies.NewState();
-        var code = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", CultureInfo.InvariantCulture);
-        var challenge = new LocalAccessChallenge { Id = Guid.NewGuid(), UserId = user.Id, Purpose = "login",
-            Email = user.Email.Trim(), ProofHash = AccessCookies.Hash(proof), CodeHash = AccessCookies.Hash(proof + code),
-            ExpiresAt = now.AddSeconds(LocalAccounts.CodeLifetimeSeconds) };
-        db.Add(challenge);
-        events.Add("local_login_code_requested", "success", challenge.Id, user.Id);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        await accounts.SendAsync(challenge, "Código de acceso a Investigación",
-            $"Tu código es {code}. Vence en 5 minutos y solo se puede usar una vez. Si no lo solicitaste, ignora este correo.", ct);
-        Response.Cookies.Append(transport.ChallengeCookie, LocalAccounts.Pack(challenge.Id, proof),
-            transport.ChallengeOptions(LocalAccounts.CodeLifetimeSeconds));
+        await accounts.SendLoginCodeAsync(HttpContext, transport, pending.Value, null, ct);
         return Accepted(new { codeRequired = true });
     }
 
     [HttpPost("local-login/verify")]
     public async Task<IActionResult> Verify(LocalCodeRequest request, CancellationToken ct)
     {
-        if (!settings.Value.Enabled) return NotFound();
-        if (!LocalAccounts.TryUnpack(Request.Cookies[transport.ChallengeCookie], out var id, out var proof))
+        if (!accounts.TryReadLoginProof(Request.Cookies[transport.ChallengeCookie], out var id, out var proof, out var sourceAttemptId))
             return InvalidChallenge();
 
         var snapshot = await FindChallengeAsync(id, "login", ct);
-        if (snapshot is null || !LocalAccounts.Matches(snapshot.ProofHash, proof)) return InvalidChallenge();
+        if (snapshot is null || !CryptographicOperations.FixedTimeEquals(snapshot.ProofHash, LocalAccounts.LoginProofHash(proof, sourceAttemptId)))
+            return InvalidChallenge();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await accounts.LockAsync(snapshot.UserId, ct);
@@ -220,18 +279,24 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
             return InvalidChallenge();
         }
 
+        LoginAttempt? attempt = null;
+        if (sourceAttemptId is Guid attemptId)
+        {
+            attempt = await db.Set<LoginAttempt>().AsNoTracking().SingleOrDefaultAsync(a =>
+                a.Id == attemptId && a.Status == "succeeded" && a.ResolvedUserId == challenge.UserId, ct);
+            if (attempt is null) return InvalidChallenge();
+        }
         db.Remove(challenge);
-        var session = await CreateSessionAsync(challenge.UserId, true, ct);
+        var session = await CreateSessionAsync(challenge.UserId, true, ct, attempt?.Id);
         await tx.CommitAsync(ct);
         Response.Cookies.Delete(transport.ChallengeCookie, transport.ChallengeOptions(0));
         await LocalSessions.SignInAsync(HttpContext, session);
-        return NoContent();
+        return attempt is null ? NoContent() : Ok(new { returnPath = attempt.ReturnPath });
     }
 
     [HttpPost("local-password")]
     public async Task<IActionResult> SetPassword(LocalPasswordRequest request, CancellationToken ct)
     {
-        if (!settings.Value.Enabled) return NotFound();
         if (!LocalPassword.IsAllowed(request.Password, environment.IsDevelopment()))
             throw new ApiFault(400, "Usa una contraseña de al menos 15 caracteres, distinta de la contraseña de pruebas.");
         if (!LocalAccounts.TryUnpack(request.Token, out var id, out var proof)) return InvalidChallenge();
@@ -258,12 +323,12 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
         if (challenge.ExpiresAt <= clock.GetUtcNow().UtcDateTime) return false;
         var users = accounts.ByEmail(challenge.Email.ToLowerInvariant());
         return await users.AnyAsync(u => u.Id == challenge.UserId && u.IsActive &&
-            (u.IdentityProvider != DevelopmentLoginSettings.IdentityProvider ||
-                u.ExternalSubject != DevelopmentLoginSettings.BootstrapSubject), ct) &&
+            (u.IdentityProvider != LocalAccounts.IdentityProvider ||
+                u.ExternalSubject != LocalAccounts.BootstrapSubject), ct) &&
             !await users.AnyAsync(u => u.Id != challenge.UserId, ct);
     }
 
-    private async Task<UserSession> CreateSessionAsync(long userId, bool secondFactorVerified, CancellationToken ct)
+    private async Task<UserSession> CreateSessionAsync(long userId, bool secondFactorVerified, CancellationToken ct, Guid? attemptId = null)
     {
         if (LocalSessions.SessionId(User) is Guid previous)
         {
@@ -271,8 +336,8 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
             await db.Set<UserSession>().Where(s => s.Id == previous && s.UserId == userId && s.RevokedAt == null)
                 .ExecuteUpdateAsync(q => q.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, "replaced"), ct);
         }
-        var session = sessions.Create(userId, attemptId: null);
-        session.PasswordAuthenticated = true;
+        var session = sessions.Create(userId, attemptId);
+        session.PasswordAuthenticated = attemptId is null;
         session.SecondFactorVerified = secondFactorVerified;
         events.Add(secondFactorVerified ? "local_login_code_verified" : "local_login_succeeded",
             "success", Guid.NewGuid(), userId, session.Id);
@@ -286,3 +351,11 @@ public sealed class LocalLoginController(AppDbContext db, LocalAccounts accounts
 
 public sealed record LocalCodeRequest([Required, RegularExpression("^[0-9]{8}$")] string Code);
 public sealed record LocalPasswordRequest([Required, StringLength(97)] string Token, [Required, StringLength(256)] string Password);
+
+public sealed record LocalLoginRequest(
+    [Required, StringLength(LocalLoginRequest.UsernameLimit)] string Username,
+    [Required, StringLength(LocalLoginRequest.PasswordLimit)] string Password)
+{
+    public const int UsernameLimit = 320;
+    public const int PasswordLimit = 256;
+}

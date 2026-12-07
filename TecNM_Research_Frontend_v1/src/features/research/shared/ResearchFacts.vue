@@ -29,13 +29,13 @@ const entries = computed(() => (props.columns || Object.keys(props.record || {})
         <ul v-else-if="Array.isArray(value) && value.length" class="research-fact-list">
           <li v-for="(item, index) in value" :key="item?.id || index">
             <ResearchFacts v-if="item && typeof item === 'object'" :record="item" :path="path" :context="context" :inherited-labels="labels" />
-            <span v-else>{{ formatValue(item, key) }}</span>
+            <span v-else class="research-formatted-value">{{ formatValue(item, key) }}</span>
           </li>
         </ul>
         <ResearchFacts v-else-if="value && typeof value === 'object' && !Array.isArray(value)" :record="value" :path="path" :context="context" :inherited-labels="labels" />
         <TecnmBadge v-else-if="badgeFor(key, value)" v-bind="badgeFor(key, value)" />
         <span v-else-if="technicalId(key)">{{ referenceText(record, key, path, labels) }}</span>
-        <span v-else>{{ Array.isArray(value) ? 'Sin registros' : formatValue(value, key) }}</span>
+        <span v-else class="research-formatted-value">{{ Array.isArray(value) ? 'Sin registros' : formatValue(value, key) }}</span>
       </dd>
     </div>
   </dl>

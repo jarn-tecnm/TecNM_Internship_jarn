@@ -1,12 +1,12 @@
 # Autenticación y sesión de Research
 
-Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza mediante LoginControl. En Development, el formulario de pruebas descrito en [Configuración de acceso](../../../TecNM_Research_Backend_v1/Docs/AuthenticationSetup.md#acceso-de-pruebas-sin-logincontrol) depende de las opciones devueltas por el backend. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
+Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza mediante LoginControl. Reutilizar layout, componentes y estilos del proyecto; no copiar pantallas de Residencias ni sus permisos.
 
 ## Rutas
 
 | Ruta frontend | Función |
 | --- | --- |
-| /auth/login | Formulario local disponible de inmediato. Ofrece LoginControl o el acceso de pruebas según las opciones del backend. |
+| /auth/login | Formulario local disponible de inmediato. Ofrece Inicio general a través de LoginControl. |
 | /auth/pending | El callback institucional puede usar esta ruta para cuentas sin roles. Redirige a /dashboard, donde se informa que faltan permisos. |
 | /auth/error?reason=enum | Error con texto local saneado y acceso disponible según las opciones de la cuenta. |
 | /dashboard | Entrada interna si la sesión y permisos de la vista lo permiten. |
@@ -16,7 +16,7 @@ El callback pertenece al backend y Nginx debe enviarlo a `/api`, nunca resolverl
 
 ## Opciones de acceso y retorno
 
-- GET `/api/v1/session/options` devuelve `loginControlEnabled` y `testLoginEnabled`. Mostrar el botón institucional y la sección de pruebas cuando se anuncien. El formulario de pruebas recibe usuario y contraseña, envía POST `/api/v1/session/test-login` con CSRF y consulta `/session/me` tras el 204. Limpiar la contraseña al finalizar el intento.
+- Mostrar el formulario local y el botón Inicio general. Limpiar la contraseña al finalizar el intento.
 - El formulario con correo y contraseña envía POST `/api/v1/session/local-login` aunque la consulta de opciones esté pendiente o falle. El backend decide si acepta el acceso y si solicita el código por correo.
 - En el ingreso institucional, la lista de retorno del servidor admite actualmente `/dashboard` y `/document-templates` como entradas principales. Para nuevas vistas, usar el destino de retorno que acepte el backend. Cuando la ruta no esté autorizada por esa lista, volver al inicio tras autenticar. Mantener la validación de destino interno y documentar cualquier ampliación con el backend.
 - `/session/me` devuelve `user` con roles y permisos, `session` con vencimientos y `accessStatus`. El texto del inicio debe distinguir el acceso de prueba cuando el origen pueda determinarse sin deducirlo de un rol.

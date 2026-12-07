@@ -22,6 +22,9 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
             var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
             var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
             db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            if (role.Code == "administrator")
+                await db.Set<UserSession>().Where(s => s.UserId == user.Id && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(row => row.SecondFactorVerified, true));
             await db.SaveChangesAsync();
             return new
             {
@@ -133,6 +136,9 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
             var researcher = new Researchers { UserId = user.Id, IsActive = true };
             db.Researchers.Add(researcher);
             db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            if (role.Code == "administrator")
+                await db.Set<UserSession>().Where(s => s.UserId == user.Id && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(row => row.SecondFactorVerified, true));
             await db.SaveChangesAsync();
             return new
             {
@@ -217,6 +223,9 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
             var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
             var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
             db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            if (role.Code == "administrator")
+                await db.Set<UserSession>().Where(s => s.UserId == user.Id && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(row => row.SecondFactorVerified, true));
             await db.SaveChangesAsync();
             return new
             {

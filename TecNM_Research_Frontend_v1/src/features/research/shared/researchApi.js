@@ -17,14 +17,23 @@ export function errorMessage(error) {
   }
   if (!response) return 'No fue posible comunicarse con Investigación.'
   if (response.status >= 500) return 'El servicio no está disponible temporalmente.'
+  if (response.data?.errors) return messages[400]
   return response.data?.title || messages[response.status] || 'No fue posible completar la operación.'
 }
 
 export function fieldErrors(error) {
   const errors = error?.response?.data?.errors || {}
   return Object.fromEntries(Object.entries(errors).map(([key, value]) => [
-    key.replace(/^\$\./, '').toLowerCase(), Array.isArray(value) ? value.join(' ') : String(value),
+    key.replace(/^\$\./, '').toLowerCase(), (Array.isArray(value) ? value : [value]).map(validationMessage).join(' '),
   ]))
+}
+
+function validationMessage(message) {
+  const text = String(message)
+  if (text.includes('field is required')) return 'Este campo es obligatorio.'
+  if (text.includes('valid e-mail address')) return 'Ingresa un correo electrónico válido.'
+  if (/must be|could not be converted|not valid|is invalid|JSON/.test(text)) return 'Revisa el formato y el valor de este campo.'
+  return text
 }
 
 export async function download(path, fallback, params, signal) {

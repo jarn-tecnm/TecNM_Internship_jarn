@@ -63,8 +63,10 @@ export function requestValues(fields, values, groups = {}) {
     else if (value === '' || value == null) {
       // Los campos opcionales del PUT deben poder limpiarse.
       if (opts.nullable) body[key] = null
-    } else if (type === 'datetime-local') body[key] = new Date(value).toISOString()
-    else if (type === 'roles') body[key] = value.map(Number)
+    } else if (type === 'datetime-local') {
+      const date = new Date(value)
+      if (Number.isFinite(date.getTime())) body[key] = date.toISOString()
+    } else if (type === 'roles') body[key] = value.map(Number)
     else if (opts.numeric) body[key] = Number(value)
     else body[key] = typeof value === 'string' ? value.trim() : value
   }
@@ -75,7 +77,6 @@ export function filterValues(fields, values) {
   return requestValues(fields, values)
 }
 
-const datetimeFields = /(?:At|^from$|^to$)$/
 const wordLabels = {
   id: 'Identificador', title: 'Título', name: 'Nombre', code: 'Código', label: 'Nombre', description: 'Descripción',
   referenceCode: 'Código de referencia', organizationName: 'Organización',
@@ -99,7 +100,7 @@ const wordLabels = {
   sizeBytes: 'Tamaño en bytes', occurredAt: 'Fecha del evento', statusName: 'Estado', notes: 'Notas', academicProgramName: 'Programa académico', callTypeName: 'Tipo de convocatoria', applicationNumber: 'Número de postulación',
   changedByName: 'Registrado por', uploadedByName: 'Cargado por', projectResearcherId: 'Integrante responsable',
   researcherId: 'Investigador', studentId: 'Estudiante', academicGroupId: 'Cuerpo académico', researchLineId: 'Línea de investigación',
-  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', testLoginDetail: 'Acceso de pruebas', userName: 'Nombre', actorUserName: 'Actor', roles: 'Roles', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
+  researcherRoleId: 'Rol en el proyecto', outputTypeId: 'Tipo de producto', userName: 'Nombre', actorUserName: 'Actor', roles: 'Roles', currencyId: 'Moneda', budgetCategoryId: 'Rubro',
   organizationId: 'Organización', fundingSourceId: 'Fuente', currentDecisionStatusId: 'Estado de la resolución', committeeMemberId: 'Integrante del comité', producedOn: 'Fecha de producción',
   researcherName: 'Investigador', studentName: 'Estudiante', studentNumber: 'Matrícula', completionPercentage: 'Avance',
   assessment: 'Valoración', rationale: 'Fundamento', outcomeId: 'Resultado', abstract: 'Resumen',
@@ -110,11 +111,49 @@ const wordLabels = {
   totalReceived: 'Total recibido', committeeId: 'Comité', applicationId: 'Postulación', orcid: 'ORCID', doi: 'DOI',
   objectiveType: 'Tipo de objetivo', responsibleParticipantId: 'Responsable', authorOrder: 'Orden de autoría',
   outcome: 'Resultado', documentId: 'Documento', actor: 'Actor', before: 'Antes', after: 'Después',
+  academicProgramId: 'Programa académico', activitiesProgressPercentage: 'Avance de actividades',
+  amount: 'Importe', approvedAmount: 'Importe aprobado', awardedOn: 'Fecha de asignación',
+  bibliographicCitation: 'Cita bibliográfica', call: 'Convocatoria', callId: 'Convocatoria', callTypeId: 'Tipo de convocatoria',
+  changeReason: 'Motivo del cambio', committeeRoleId: 'Rol en el comité', contribution: 'Contribución',
+  degreeLevelId: 'Nivel de estudios', degreeTitle: 'Título obtenido', displayOrder: 'Orden de presentación',
+  employeeNumber: 'Número de empleado', externalUrl: 'Enlace externo', fundingId: 'Financiamiento',
+  graduationYear: 'Año de graduación', isCorrespondingAuthor: 'Autor de correspondencia', isLeader: 'Responsable',
+  levelId: 'Nivel de consolidación', milestonesProgressPercentage: 'Avance de hitos',
+  objectivesProgressPercentage: 'Avance de objetivos', positionTitle: 'Puesto', professionalLicense: 'Cédula profesional',
+  professionalSummary: 'Resumen profesional', quantity: 'Cantidad', receiptNumber: 'Número de comprobante',
+  receivedAmount: 'Importe recibido', referenceNumber: 'Número de referencia', requestedAmount: 'Importe solicitado',
+  requirements: 'Requisitos', researchInterests: 'Intereses de investigación', reviewedAt: 'Fecha del dictamen',
+  roleId: 'Rol', roleIds: 'Roles', role: 'Rol', semester: 'Semestre', spentOn: 'Fecha del gasto',
+  supplierName: 'Proveedor', unitCost: 'Costo unitario', userId: 'Usuario', deletedAt: 'Fecha de baja',
+  sourceAttemptId: 'Intento de acceso', sha256: 'Huella digital', from: 'Desde', to: 'Hasta',
+  revision: 'Revisión', year: 'Año', subject: 'Asunto', date: 'Fecha', time: 'Hora', expiresAt: 'Vencimiento',
+  members: 'Integrantes', decisions: 'Resoluciones', reviews: 'Dictámenes', result: 'Resultado', budgetItems: 'Partidas presupuestales',
+  categoryId: 'Categoría', size: 'Tamaño', isDeleted: 'Dado de baja', isPublished: 'Publicado', publishedAt: 'Publicación',
 }
+const auditActions = {
+  create: 'Alta', update: 'Actualización', delete: 'Baja', restore: 'Restauración', activate: 'Activación',
+  deactivate: 'Desactivación', assign_role: 'Asignación de rol', revoke_role: 'Revocación de rol',
+  reset_password: 'Restablecimiento de contraseña', status_change: 'Cambio de estado', upload: 'Carga', submit: 'Envío',
+}
+const auditAreas = {
+  access: 'Acceso', academic: 'Académica', research: 'Investigación', applications: 'Postulaciones',
+  documents: 'Documentos', reviews: 'Evaluación', audit: 'Auditoría', finance: 'Finanzas', public: 'Pública',
+}
+const auditEntities = {
+  users: 'Usuarios', users_roles: 'Roles de usuarios', calls: 'Convocatorias', researchers: 'Investigadores',
+  students: 'Estudiantes', projects: 'Proyectos', documents: 'Documentos', document_templates: 'Plantillas',
+  academic_groups: 'Cuerpos académicos', research_lines: 'Líneas de investigación', committees: 'Comités',
+  submissions: 'Envíos', reviews: 'Dictámenes', academic_decisions: 'Resoluciones académicas',
+  outputs: 'Productos', objectives: 'Objetivos', milestones: 'Hitos', activities: 'Actividades',
+  budget_items: 'Partidas presupuestales', funding: 'Financiamiento', expenses: 'Gastos',
+}
+
 const valueLabels = {
   in_process: 'En proceso', completed: 'Completado', withdrawn: 'Retirado', pending: 'Pendiente',
   in_progress: 'En revisión', general: 'General', specific: 'Específico', application: 'Postulación',
   submission: 'Envío', academic_authorization: 'Autorización académica', progress: 'Avance', closure: 'Cierre',
+  draft: 'Borrador', submitted: 'Enviado', approved: 'Aprobado', rejected: 'Rechazado', authorized: 'Autorizado',
+  active: 'Activo', inactive: 'Inactivo', open: 'Abierto', closed: 'Cerrado', published: 'Publicado', archived: 'Archivado',
 }
 
 const camelKey = key => String(key).replace(/_([a-z])/g, (_, letter) => letter.toUpperCase())
@@ -159,9 +198,9 @@ export function formatValue(value, key) {
   if (value == null || value === '') return '—'
   if (typeof value === 'boolean') return value ? 'Sí' : 'No'
   if (typeof value === 'object') return value.name || value.label || value.title || value.code || (Array.isArray(value) ? value.length : '—')
-  if (typeof value === 'string' && datetimeFields.test(camelKey(key)) && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
     const date = new Date(value)
-    if (Number.isFinite(date.getTime())) return dateLabel(date, mexicoDate) + ' · ' + mexicoTime.format(date) + ' (CDMX)'
+    if (Number.isFinite(date.getTime())) return dateLabel(date, mexicoDate) + '\n' + mexicoTime.format(date) + ' (CDMX)'
   }
   if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const date = new Date(value + 'T00:00:00Z')
@@ -170,6 +209,12 @@ export function formatValue(value, key) {
   if (typeof value === 'number' && key.toLowerCase().includes('percentage')) return value + ' %'
   if (typeof value === 'number' && /amount|total|cost|quantity/i.test(key))
     return new Intl.NumberFormat('es-MX', { maximumFractionDigits: 6 }).format(value)
+  if (key === 'action') return auditActions[value] || 'Otra operación'
+  if (key === 'entitySchema') return auditAreas[value] || 'Otra área'
+  if (key === 'entityTable') {
+    const entity = String(value).replace(/^c_/, '')
+    return auditEntities[entity] || (value.startsWith('c_') ? 'Catálogo' : 'Otro registro')
+  }
   return valueLabels[value] || value
 }
 

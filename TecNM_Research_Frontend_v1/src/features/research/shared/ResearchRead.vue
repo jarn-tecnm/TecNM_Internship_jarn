@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { ref, watch } from 'vue'
 import { errorMessage, isCanceled, read } from './researchApi'
 import ResearchFacts from './ResearchFacts.vue'
@@ -29,7 +30,7 @@ watch([() => props.path, () => props.revision, retry], async (_, previous, onCle
     <h2 v-if="title">{{ title }}</h2>
     <p v-if="busy" role="status">Consultando…</p>
     <p v-else-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">
-      {{ error }} <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="retry++">Reintentar</button>
+      {{ error }} <ResearchAction icon="reset" label="Reintentar" type="button" class="tecnm-btn tecnm-btn-secondary" @click="retry++" />
     </p>
     <slot v-else :data="data"><ResearchFacts :record="data" :columns="columns" :path="path" :context="context" /></slot>
   </section>

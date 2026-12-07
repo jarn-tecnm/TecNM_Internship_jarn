@@ -12,29 +12,21 @@ using TecNM.Research.Data;
 namespace TecNM.Research.Features.Authentication;
 
 public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<ResearchAccessOptions> settings,
-    IOptions<LoginControlOptions> central, DevelopmentLoginSettings development, AuthEvents events, IHttpContextAccessor http,
-    IOptions<LocalLoginOptions> localLogin, LocalAccounts accounts, ResearchTransport transport)
+    AuthEvents events, LocalAccounts accounts, ResearchTransport transport)
 {
     public static Guid? SessionId(ClaimsPrincipal user) => Guid.TryParse(user.FindFirstValue("session_id"), out var id) ? id : null;
     public async Task<UserSession?> ValidateAsync(ClaimsPrincipal user, CancellationToken ct)
     {
-        if ((!central.Value.Enabled && !development.Enabled && !localLogin.Value.Enabled) || SessionId(user) is not Guid sid
+        if (SessionId(user) is not Guid sid
             || !long.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var uid)) return null;
         var now = clock.GetUtcNow().UtcDateTime;
         var session = await db.Set<UserSession>().AsNoTracking().SingleOrDefaultAsync(s => s.Id == sid && s.UserId == uid, ct);
         if (session is null || session.RevokedAt != null) return null;
-        var testSession = session.SourceAttemptId is null && !session.PasswordAuthenticated;
-        var methodEnabled = session.PasswordAuthenticated ? localLogin.Value.Enabled
-            : testSession ? development.Enabled : central.Value.Enabled;
-        if (!methodEnabled) return null;
-        var temporaryAllowed = http.HttpContext is { } context && development.AllowsUserAccounts(context, central.Value);
+        // Las sesiones del antiguo acceso compartido carecen de ambos orígenes.
+        if (!session.PasswordAuthenticated && session.SourceAttemptId is null) return null;
         var active = await db.Users.AnyAsync(u => u.Id == uid && u.IsActive && u.DeletedAt == null &&
-            (!session.PasswordAuthenticated || db.Set<TecNM.Research.Entities.LocalCredential>().Any(c => c.Id == uid)) &&
-            (!testSession || (u.IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
-                u.ExternalSubject == DevelopmentLoginSettings.BootstrapSubject) ||
-                (temporaryAllowed && !u.UsersRoles.Any(r => r.IsActive && r.DeletedAt == null &&
-                    r.Role.IsActive && r.Role.DeletedAt == null && r.Role.Code == "administrator"))), ct);
-        var needsSecondFactor = localLogin.Value.Enabled && !session.SecondFactorVerified &&
+            (!session.PasswordAuthenticated || db.Set<TecNM.Research.Entities.LocalCredential>().Any(c => c.Id == uid)), ct);
+        var needsSecondFactor = !session.SecondFactorVerified &&
             await accounts.RequiresSecondFactorAsync(uid, ct);
         if (!active || needsSecondFactor || session.AbsoluteExpiresAt <= now || session.IdleExpiresAt <= now)
         {
@@ -89,9 +81,9 @@ public sealed class LocalSessions(AppDbContext db, TimeProvider clock, IOptions<
         var sid = ticket is null ? null : SessionId(ticket.Principal);
         var now = clock.GetUtcNow().UtcDateTime;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (localLogin.Value.Enabled && LocalAccounts.TryUnpack(context.Request.Cookies[transport.ChallengeCookie], out var challengeId, out var proof))
+        if (accounts.TryReadLoginProof(context.Request.Cookies[transport.ChallengeCookie], out var challengeId, out var proof, out var sourceAttemptId))
         {
-            var proofHash = AccessCookies.Hash(proof);
+            var proofHash = LocalAccounts.LoginProofHash(proof, sourceAttemptId);
             await db.Set<TecNM.Research.Entities.LocalAccessChallenge>().Where(c => c.Id == challengeId &&
                 c.Purpose == "login" && c.ProofHash == proofHash).ExecuteDeleteAsync(ct);
         }

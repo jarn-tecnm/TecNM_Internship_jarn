@@ -6,7 +6,7 @@ Esta guía parte del backend publicado en `8b47038` y de las rutas Vue actualmen
 
 | Orden | Entrega | Resultado verificable |
 |---|---|---|
-| 1 | Acceso, navegación y componentes comunes | Continuar con LoginControl o con el acceso de pruebas según las opciones del servidor. Rutas públicas y privadas navegables, menú por permisos y formularios con estados, validación y confirmaciones comunes. |
+| 1 | Acceso, navegación y componentes comunes | Presentar el acceso local y el acceso general de LoginControl. Rutas públicas y privadas navegables, menú por permisos y formularios con estados, validación y confirmaciones comunes. |
 | 2 | Referencias, personas, cuerpos y convocatorias | Una persona encuentra y consulta su perfil. Administración mantiene registros y requisitos. Un visitante consulta las convocatorias publicadas. |
 | 3 | Proyectos, equipo, plan y documentos | Capturar un proyecto con responsable inicial, gestionar participantes, registrar objetivos, hitos y actividades, y adjuntar una segunda versión de un archivo. |
 | 4 | Presupuesto, gastos, fondos y productos | Capturar y editar partidas y fuentes, consultar totales del servidor y registrar productos con sus autorías y documentos. |
@@ -21,7 +21,7 @@ Las rutas siguientes son relativas a `/api/v1`. Desde el cliente Axios existente
 
 | Flujo | Operaciones del backend |
 |---|---|
-| Acceso y sesión | GET `/session/options`, GET `/session/me`, GET `/session/csrf`, POST `/session/test-login` en Development, POST `/session/logout` y `/session/logout-all`. GET `/session/start` inicia navegación completa al portal. |
+| Acceso y sesión | GET `/session/options`, GET `/session/me`, GET `/session/csrf`, POST `/session/local-login` y `/session/local-login/verify`, POST `/session/logout` y `/session/logout-all`. GET `/session/start` inicia navegación completa al portal. |
 | Perfil y catálogos | GET `/profiles/me`, GET `/users/{id}`, GET `/reference-data/{catalog}/options`. Opciones existentes de tipo por GET `/call-types/options` y `/document-types/options`. |
 | Personas y cuerpos | GET/POST `/researchers`, `/students` y `/academic-groups`. Cada detalle y colección anidada usa el ID de su recurso. |
 | Convocatorias | GET `/calls/open` y `/public/calls/{id}` para público. Gestión con `/calls`, `/calls/{callId}/requirements` y `/calls/{callId}/document-requirements`. GET `/calls/options` para administración. |
@@ -50,7 +50,7 @@ El backend de referencia todavía expone opciones de autenticación, sin un endp
 
 | Caso | Resultado observable |
 |---|---|
-| Acceso y sesión | Login de pruebas solo cuando se anuncia, retorno a una vista interna admitida, recarga con sesión vigente y cierre local confirmado. El ingreso institucional se verifica aparte con un portal real. |
+| Acceso y sesión | Acceso local disponible en Development, retorno a una vista interna admitida, recarga con sesión vigente y cierre local confirmado. El ingreso institucional se verifica aparte con un portal real. |
 | Separación de permisos | Comparar administración, investigador responsable, participante, revisor asignado y autoridad académica. Un usuario con el mismo rol y sin relación con el recurso tampoco obtiene el expediente por URL. La cuenta de pruebas administradora no sustituye al revisor asignado ni al rol académico. |
 | Captura y envío | Alta de proyecto con responsable, planificación, presupuesto, documentos y postulación. Tras el envío, otra edición del proyecto y otra versión del archivo conservan la propuesta y el binario fijados en el manifiesto. |
 | Flujos independientes | Dictamen final de solo lectura. Registrar resolución aun si falta dictamen favorable cuando el actor y el oficio sean válidos. Mostrar estado del proyecto, tramitación, dictamen y decisión por separado. |

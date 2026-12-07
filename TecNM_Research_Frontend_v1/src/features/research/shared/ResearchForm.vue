@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import TecnmModal from '@/components/common/TecnmModal.vue'
@@ -110,8 +111,8 @@ async function save() {
       <fieldset :disabled="busy">
         <ResearchFields :fields="fields" :values="values" :context="context" :groups="groups" :errors="fieldsWithErrors" />
         <div class="tecnm-form-actions">
-          <button type="button" class="tecnm-btn tecnm-btn-secondary" @click="cancel">Cancelar</button>
-          <button type="submit" class="tecnm-btn tecnm-btn-primary" :disabled="needsVerification">{{ busy ? 'Procesando…' : submitLabel }}</button>
+          <ResearchAction icon="close" label="Cancelar" type="button" class="tecnm-btn tecnm-btn-secondary" @click="cancel" />
+          <ResearchAction icon="confirm" :label="busy ? 'Procesando…' : submitLabel" :busy="busy" type="submit" class="tecnm-btn tecnm-btn-primary" :disabled="busy || needsVerification" />
         </div>
       </fieldset>
     </form>

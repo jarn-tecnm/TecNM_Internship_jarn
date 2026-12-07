@@ -11,7 +11,7 @@
 
 En **Gestión → Usuarios**, administración puede buscar por nombre o correo y consultar nombre, apellidos, correo, roles y estado. En detalle se puede editar el perfil, cambiar los roles delegables y activar o desactivar. El cambio de roles depende de los permisos y de la capacidad que comunica el backend. Un usuario puede tener varios roles asignados.
 
-Con el acceso local de pruebas habilitado, aparecen **Agregar usuario** y **Restablecer contraseña**. En este modo, los usuarios activos con correo único pueden usar ese correo en el mismo formulario de ingreso y la contraseña fija `Temporal-2026`. El restablecimiento cierra las sesiones de pruebas de la cuenta. La cuenta administradora de arranque conserva su acceso por variables de entorno y se excluye del restablecimiento con contraseña compartida.
+La administración puede agregar usuarios y enviar un enlace de contraseña a una cuenta activa de correo único.
 
 ## Aceptación
 

@@ -6,7 +6,7 @@ Usar Options con ValidateOnStart; nombres y valores no secretos en configuration
 
 Validaciones: ModuleId UUID no vacío; ApiKey 64 hex; PortalUrl, AuthorizeUrl y ExchangeUrl absolutas HTTPS, sin userinfo/fragment/query; AuthorizeUrl/ExchangeUrl mismo origen central autorizado, rutas exactas convenidas. PublicOrigin es solo esquema+host+puerto permitido. CallbackUrl debe ser PublicOrigin + ruta fija `/api/v1/session/logincontrol` y coincidir con alta central. No construir URLs desde Host/X-Forwarded-* no confiables.
 
-Si Enabled=true y configuración falta o es contradictoria: fallar arranque con mensaje saneado. Enabled=false: receptor/start responden 503 y APIs protegidas siguen cerradas; no DevelopmentActor automático. Health de proceso no revela configuración; readiness comprueba base y claves locales, sin canjear códigos ni exigir disponibilidad instantánea del proveedor central.
+Las rutas de inicio y retorno institucional indican configuración pendiente cuando falta la conexión. El acceso local puede seguir operando. La comprobación de disponibilidad valida la base y las claves locales.
 
 ## Cookies, CSRF y datos
 
@@ -14,7 +14,7 @@ Cookie sesión __Host requiere HTTPS, Path=/ y sin Domain. Cookie de intento usa
 
 GET callback queda exento de antiforgery de formulario y protegido por su correlación. GET me/csrf no muta datos de negocio. No usar GET para logout. Set-Cookie no aparece en logs ni en trazas. Cache-Control=no-store en sesión, errores y receptor; descargas privadas con cabeceras adecuadas y sin CDN pública.
 
-HTTPS obligatorio en producción y pruebas funcionales. Data Protection: persistir key ring fuera del contenedor efímero y protegerlo con permisos/gestión de secretos; mismo ApplicationName `TecNM.Research` y anillo compartido entre instancias del mismo entorno. Ambientes distintos tienen cookies, datos y claves aislados. No compartir key ring de LoginControl ni copiar claves JWT centrales.
+HTTPS obligatorio en producción y en el intercambio con LoginControl. Desarrollo admite HTTP en loopback. Data Protection: persistir key ring fuera del contenedor efímero y protegerlo con permisos/gestión de secretos; mismo ApplicationName `TecNM.Research` y anillo compartido entre instancias del mismo entorno. Ambientes distintos tienen cookies, datos y claves aislados. No compartir key ring de LoginControl ni copiar claves JWT centrales.
 
 ## Proxy y CORS
 

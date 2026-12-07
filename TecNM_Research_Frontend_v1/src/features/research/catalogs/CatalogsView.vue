@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useConfirm } from '@/composables/useConfirm'
@@ -125,13 +126,11 @@ async function deactivate(row) {
         <router-link v-if="route.params.catalog" to="/gestion/catalogos" class="research-back">Catálogos</router-link>
         <h1 class="tecnm-page-title">{{ current?.name || 'Catálogos' }}</h1>
       </div>
-      <button v-if="current" type="button" class="tecnm-btn tecnm-btn-primary" :disabled="busy" @click="create">
-        Agregar registro
-      </button>
+      <ResearchAction icon="add" label="Agregar registro" v-if="current" type="button" class="tecnm-btn tecnm-btn-primary" :disabled="busy" @click="create" />
     </header>
     <p v-if="loading" role="status">Consultando catálogos…</p>
     <p v-else-if="loadError" role="alert" class="tecnm-alert tecnm-alert-danger">
-      {{ loadError }} <button class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" type="button" @click="refetch++">Reintentar</button>
+      {{ loadError }} <ResearchAction icon="reset" label="Reintentar" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" type="button" @click="refetch++" />
     </p>
     <p v-else-if="route.params.catalog && !current" role="status">Catálogo no disponible.</p>
     <template v-else-if="current">
@@ -140,11 +139,9 @@ async function deactivate(row) {
       <ResearchTable :key="current.key" :path="endpoint" :columns="columns" :filters="filters" :context="context"
         :revision="revision" sync-query>
         <template #actions="{ row }">
-          <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="busy" @click="rename(row)">
-            Cambiar nombre
-          </button>
-          <button v-if="row.canDeactivate" type="button" class="tecnm-btn tecnm-btn-danger tecnm-btn-sm"
-            :disabled="busy" @click="deactivate(row)">Desactivar</button>
+          <ResearchAction icon="edit" label="Cambiar nombre" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" :disabled="busy" @click="rename(row)" />
+          <ResearchAction icon="remove" label="Desactivar" v-if="row.canDeactivate" type="button" class="tecnm-btn tecnm-btn-danger tecnm-btn-sm"
+            :disabled="busy" @click="deactivate(row)" />
         </template>
       </ResearchTable>
       <ResearchForm v-if="editor" v-bind="editor" :context="context" dialog

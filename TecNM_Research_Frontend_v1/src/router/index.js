@@ -58,7 +58,7 @@ router.afterEach(async (to, from, failure) => {
   // Las vistas abiertas pueden mostrarse mientras la API confirma la sesión.
   const auth = useAuthStore()
   await auth.refresh()
-  if (router.currentRoute.value !== to || to.path !== '/auth/login') return
+  if (router.currentRoute.value !== to || to.path !== '/auth/login' || to.query.verificar === '1') return
 
   // El flujo de restablecimiento conserva su formulario al quitar el token de la URL.
   if (passwordResetHash.test(to.hash) || (from.path === to.path && passwordResetHash.test(from.hash))) return

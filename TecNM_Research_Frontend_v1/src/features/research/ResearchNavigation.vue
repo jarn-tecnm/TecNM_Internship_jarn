@@ -1,4 +1,5 @@
 <script setup>
+import { ChevronDown, Menu } from '@lucide/vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -46,9 +47,9 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
   <nav ref="menu" class="tecnm-navbar research-site-nav" aria-label="Navegación institucional" @keydown.esc="escape">
     <div class="tecnm-container">
       <div class="tecnm-navbar-inner">
-        <button ref="toggle" type="button" class="tecnm-nav-toggle" aria-label="Menú principal"
+        <button ref="toggle" type="button" class="tecnm-nav-toggle" aria-label="Menú principal" title="Menú principal"
           :aria-expanded="mobile" aria-controls="research-navigation" @click="mobile ? close() : mobile = true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+          <Menu :size="22" aria-hidden="true" />
         </button>
         <ul id="research-navigation" class="tecnm-navbar-nav" :class="{ open: mobile }">
           <li v-if="auth.user" class="tecnm-nav-item-standalone">
@@ -57,9 +58,9 @@ onUnmounted(() => document.removeEventListener('pointerdown', outside))
           <li v-for="group in groups" :key="group.id" class="tecnm-nav-group"
             :class="{ open: open === group.id, 'is-active': group.links.some(active) }">
             <button :ref="node => groupButtons[group.id] = node" type="button" class="tecnm-nav-group-btn"
-              :aria-expanded="open === group.id" :aria-controls="'research-nav-' + group.id" @click="open = open === group.id ? '' : group.id">
+              :title="group.label" :aria-expanded="open === group.id" :aria-controls="'research-nav-' + group.id" @click="open = open === group.id ? '' : group.id">
               <span class="tecnm-nav-group-label">{{ group.label }}</span>
-              <span class="tecnm-nav-group-chevron" aria-hidden="true">⌄</span>
+              <ChevronDown class="tecnm-nav-group-chevron" :size="16" aria-hidden="true" />
             </button>
             <ul :id="'research-nav-' + group.id" class="tecnm-nav-sublist">
               <li v-for="item in group.links" :key="item.to">

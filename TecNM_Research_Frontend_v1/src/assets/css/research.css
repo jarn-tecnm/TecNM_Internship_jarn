@@ -34,7 +34,8 @@
 .research-page { min-width: 0; }
 .research-page .tecnm-actions-bar { align-items: flex-end; }
 .research-page .tecnm-page-title { overflow-wrap: anywhere; }
-.research-list-card .tecnm-card-toolbar { margin-inline: 0; }
+.research-list-card .tecnm-card-toolbar { margin-inline: 0; align-items: flex-start; }
+.research-list-card .tecnm-toolbar-actions { align-self: flex-start; padding-top: 1.8rem; }
 .research-list-card .tecnm-table { margin: 0; }
 .research-list-card .tecnm-toolbar-filters { flex: 1 1 16rem; min-width: 0; }
 .research-list-card .research-form-grid {
@@ -63,3 +64,33 @@
 .research-site-nav :focus-visible { outline: 2px solid var(--tecnm-gold-accent); outline-offset: -2px; }
 
 .research-confirm-backdrop { z-index: 1001; }
+
+.research-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+}
+.research-action-icon-only.tecnm-btn {
+  min-width: 2.25rem;
+  padding-inline: .55rem;
+}
+.research-action svg,
+.research-site-nav .tecnm-nav-group-chevron {
+  flex: none;
+}
+.research-action-spinner { animation: research-spin 1s linear infinite; }
+@keyframes research-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .research-action-spinner { animation: none; }
+}
+.research-formatted-value { white-space: pre-line; }
+.research-expiration { display: block; }
+.research-reference-search { display: grid; gap: .25rem; flex: 1 1 6rem; min-width: 0; }
+.research-option-search { align-items: end; }
+
+.research-datetime-input { display: grid; gap: .35rem; }
+
+@media (max-width: 768px) {
+  .research-list-card .tecnm-toolbar-actions { padding-top: 0; }
+}

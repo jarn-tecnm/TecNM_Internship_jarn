@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using TecNM.Research.Data;
 using TecNM.Research.Entities;
 using TecNM.Research.Features.Authentication;
@@ -37,11 +38,26 @@ public sealed class AuthenticationTests(AuthTestApp app) : IClassFixture<AuthTes
             var role = await db.CRoles.SingleAsync(r => r.Code == code);
             db.UsersRoles.Add(new UsersRoles { UserId = id, RoleId = role.Id, IsActive = true, IsVisible = true,
                 CreatedAt = app.Clock.GetUtcNow().UtcDateTime, UpdatedAt = app.Clock.GetUtcNow().UtcDateTime });
+            if (code == "administrator")
+            {
+                // Estos casos verifican permisos y sesiones después de acreditar el segundo factor.
+                await db.Set<UserSession>().Where(s => s.UserId == id && s.RevokedAt == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(row => row.SecondFactorVerified, true));
+            }
             return await db.SaveChangesAsync();
         });
     }
     private static async Task<JsonElement> Json(HttpResponseMessage response) => JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
     private static async Task<string> Csrf(HttpClient browser) => (await Json(await browser.GetAsync("/api/v1/session/csrf"))).GetProperty("requestToken").GetString()!;
+    private async Task<HttpResponseMessage> VerifyGeneralCode(HttpClient browser)
+    {
+        var code = Regex.Match(app.DefaultMail.Body, @"\b[0-9]{8}\b").Value;
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/session/local-login/verify")
+            { Content = JsonContent.Create(new { code }) };
+        request.Headers.Add("Origin", AuthTestApp.Origin);
+        request.Headers.Add("X-CSRF-TOKEN", await Csrf(browser));
+        return await browser.SendAsync(request);
+    }
     private static async Task<HttpResponseMessage> Post(HttpClient browser, string path, string? token = null, string? origin = AuthTestApp.Origin)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path);
@@ -170,7 +186,9 @@ public sealed class AuthenticationTests(AuthTestApp app) : IClassFixture<AuthTes
     {
         app.Reset(); using var first = app.Browser(); await Login(first); var id = await UserId(); await Grant(id);
         app.Central.User = app.Central.User with { MicrosoftEmail = $"changed-{Guid.NewGuid():N}@monclova.tecnm.mx" };
-        using var second = app.Browser(); await Login(second);
+        using var second = app.Browser();
+        Assert.Equal("/auth/login?verificar=1", (await Login(second)).Headers.Location?.ToString());
+        Assert.Equal(HttpStatusCode.OK, (await VerifyGeneralCode(second)).StatusCode);
         Assert.Equal(id, await UserId());
         Assert.Equal(HttpStatusCode.OK,(await second.GetAsync("/api/v1/calls")).StatusCode);
         await app.Database(db => db.UsersRoles.Where(r => r.UserId == id).ExecuteUpdateAsync(s => s.SetProperty(r => r.IsActive,false)));
@@ -245,7 +263,10 @@ public sealed class AuthenticationTests(AuthTestApp app) : IClassFixture<AuthTes
         app.Reset(); using var browser=app.Browser(); await Login(browser); var id=await UserId(); await Grant(id);
         using var returning=app.Browser();
         Assert.Equal("https://logincontrol.test/",(await returning.GetAsync("/api/v1/session/start?returnUrl=/document-templates")).Headers.Location!.ToString());
-        Assert.Equal("/document-templates",(await Login(returning)).Headers.Location!.ToString());
+        Assert.Equal("/auth/login?verificar=1", (await Login(returning)).Headers.Location?.ToString());
+        var verified = await VerifyGeneralCode(returning);
+        Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
+        Assert.Equal("/document-templates", (await Json(verified)).GetProperty("returnPath").GetString());
     }
     [Fact]
     public async Task NewSessionsAndAttemptsObeyDatabaseConstraints()
@@ -395,11 +416,16 @@ public sealed class AuthenticationTests(AuthTestApp app) : IClassFixture<AuthTes
         Assert.Equal(HttpStatusCode.OK,(await browser.GetAsync("/api/v1/session/csrf")).StatusCode);
     }
     [Fact]
-    public async Task DisabledIntegrationKeepsPrivateApisClosedAndHealthAvailable()
+    public async Task MissingPortalKeepsBothEntryPointsAdvertisedAndHealthAvailable()
     {
-        app.Reset(); using var node=app.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?> {["LoginControl:Enabled"]="false"})));
+        app.Reset(); using var node=app.WithWebHostBuilder(b=>b.ConfigureAppConfiguration((_,c)=>c.AddInMemoryCollection(new Dictionary<string,string?> {["LoginControl:PortalUrl"]=""})));
         using var browser=node.CreateClient(new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions {BaseAddress=new Uri(AuthTestApp.Origin),AllowAutoRedirect=false});
-        Assert.Equal(HttpStatusCode.ServiceUnavailable,(await browser.GetAsync("/api/v1/session/start")).StatusCode);
+        var start = await browser.GetAsync("/api/v1/session/start");
+        Assert.Equal("/auth/error?reason=general_unconfigured", start.Headers.Location?.ToString());
+        var methods = await Json(await browser.GetAsync("/api/v1/session/options"));
+        Assert.True(methods.GetProperty("localLoginEnabled").GetBoolean());
+        Assert.True(methods.GetProperty("loginControlEnabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(browser, "/api/v1/session/test-login", await Csrf(browser))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized,(await browser.GetAsync("/api/v1/calls")).StatusCode);
         Assert.Equal(HttpStatusCode.OK,(await browser.GetAsync("/api/health")).StatusCode);
     }

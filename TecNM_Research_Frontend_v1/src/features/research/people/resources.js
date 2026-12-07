@@ -21,17 +21,14 @@ const userFields = [
 export const resources = [
   { key: 'users', title: 'Usuarios', path: '/gestion/usuarios', api: '/users', idKey: 'userId', ...admin,
     columns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
-    detailColumns: ['givenName', 'familyName', 'email', 'roles', 'isActive', 'testLoginDetail'],
+    detailColumns: ['givenName', 'familyName', 'email', 'roles', 'isActive'],
     filters: [[...search, { private: true }]], record: true, create: true, edit: true, active: true, fields: userFields,
-    createLabel: 'Agregar usuario', mayCreate: context => Boolean(context.userCapabilities?.temporaryAccounts || context.userCapabilities?.localAccounts),
+    createLabel: 'Agregar usuario', mayCreate: context => Boolean(context.userCapabilities?.localAccounts),
     rowWritable: (row, context) => row.id != null && row.id !== context.auth.user?.id &&
       !row.roles?.some(role => role.code === 'administrator'),
-    actions: [{ label: 'Restablecer contraseña', method: 'post', api: '/users/:userId/reset-password',
-      when: (row, context) => row.isActive && context.userCapabilities?.temporaryAccounts,
-      confirmation: 'Se restablecerá el acceso con la contraseña temporal de pruebas y se cerrarán sus sesiones de pruebas.' },
-    { label: 'Enviar enlace de contraseña', method: 'post', api: '/users/:userId/reset-password',
+    actions: [{ label: 'Enviar enlace de contraseña', icon: 'mail', method: 'post', api: '/users/:userId/reset-password',
       when: (row, context) => row.isActive && context.userCapabilities?.localAccounts,
-      confirmation: 'Research enviará un enlace de un solo uso al correo de esta cuenta.' }],
+      confirmation: 'Investigación enviará un enlace de un solo uso al correo de esta cuenta.' }],
     links: [{ label: 'Roles asignados', to: '/gestion/usuarios/:userId/roles' }] },
   adminSub('user-roles', 'Roles asignados', '/gestion/usuarios/:userId/roles', '/users/:userId/roles', {
     parent: 'users', idKey: 'assignmentId', columns: ['name', 'isActive'],

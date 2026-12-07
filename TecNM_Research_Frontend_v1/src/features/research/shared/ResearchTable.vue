@@ -1,4 +1,5 @@
 <script setup>
+import ResearchAction from '@/components/common/ResearchAction.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import TecnmBadge from '@/components/common/TecnmBadge.vue'
@@ -33,7 +34,7 @@ const error = ref('')
 const retry = ref(0)
 watch(() => route.query, () => {
   if (!props.syncQuery) return
-  const values = queryDefaults()
+  const values = formValues(queryFilters.value, queryDefaults())
   for (const [key, value] of Object.entries(values)) filter.value[key] = value
   applied.value = filterValues(props.filters, filter.value)
   page.value = initialPage()
@@ -98,14 +99,14 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
           <ResearchFields :fields="extraFilters" :values="filter" :context="context" />
         </template>
         <template #actions>
-          <button v-if="extraFilters.length" type="submit" class="tecnm-btn tecnm-btn-primary tecnm-btn-sm">Aplicar filtros</button>
-          <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="reset">Limpiar</button>
+          <ResearchAction icon="filter" label="Aplicar filtros" v-if="extraFilters.length" type="submit" class="tecnm-btn tecnm-btn-primary tecnm-btn-sm" />
+          <ResearchAction icon="reset" label="Limpiar" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="reset" />
         </template>
       </TecnmTableToolbar>
     </form>
     <div class="tecnm-card-body">
       <p v-if="error" role="alert" class="tecnm-alert tecnm-alert-danger">
-        {{ error }} <button type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="retry++">Reintentar</button>
+        {{ error }} <ResearchAction icon="reset" label="Reintentar" type="button" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" @click="retry++" />
       </p>
       <div v-else class="tecnm-table-responsive" tabindex="0" aria-label="Resultados" :aria-busy="busy">
         <table class="tecnm-table tecnm-table-striped research-table">
@@ -121,13 +122,13 @@ watch([() => props.path, () => props.revision, page, applied, retry], async (_, 
             </tr>
             <tr v-else v-for="row in result.items" :key="identity(row)">
               <td v-for="(key, index) in columns" :key="key">
-                <router-link v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ cellText(row, key) }}</router-link>
+                <router-link class="research-formatted-value" v-if="index === 0 && rowLink?.(row)" :to="rowLink(row)">{{ cellText(row, key) }}</router-link>
                 <TecnmBadge v-else-if="badgeFor(key, row[key])" v-bind="badgeFor(key, row[key])" />
-                <span v-else>{{ cellText(row, key) }}</span>
+                <span v-else class="research-formatted-value">{{ cellText(row, key) }}</span>
               </td>
               <td v-if="rowLink || $slots.actions">
                 <div class="tecnm-row-actions research-row-actions">
-                  <router-link v-if="rowLink?.(row)" :to="rowLink(row)" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm">Ver detalle</router-link>
+                  <ResearchAction icon="detail" label="Ver detalle" v-if="rowLink?.(row)" :to="rowLink(row)" class="tecnm-btn tecnm-btn-secondary tecnm-btn-sm" />
                   <slot name="actions" :row="row" />
                 </div>
               </td>

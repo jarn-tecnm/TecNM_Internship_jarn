@@ -44,7 +44,7 @@ export const resources = [
     links: [link('Investigadores', bas + '/equipo/investigadores'), link('Estudiantes', bas + '/equipo/estudiantes'),
       link('Líneas de investigación', bas + '/equipo/lineas'), link('Cuerpos académicos', bas + '/equipo/cuerpos'),
       link('Historial de responsables', bas + '/equipo/responsables')],
-    actions: [{ label: 'Cambiar responsable', api: '/projects/:projectId/lead-changes', method: 'post', fields: fields.ChangeLead,
+    actions: [{ label: 'Cambiar responsable', icon: 'edit', api: '/projects/:projectId/lead-changes', method: 'post', fields: fields.ChangeLead,
       confirmation: 'El integrante seleccionado será el nuevo responsable. El anterior quedará en el historial.' }] },
   projectParts('researchers', 'Investigadores del proyecto', 'equipo/investigadores', {
     key: 'project-researchers', parent: 'project-team', fields: fields.ProjectsResearchers,

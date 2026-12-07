@@ -42,11 +42,6 @@ export const useAuthStore = defineStore('auth', () => {
     })()
     return currentRequest
   }
-  async function loginForTesting(username, password) {
-    await apiClient.post('/v1/session/test-login', { username, password })
-    clear()
-    await refresh()
-  }
   async function loginLocally(username, password) {
     const response = await apiClient.post('/v1/session/local-login', { username, password })
     if (response.status === 202) return true
@@ -54,10 +49,11 @@ export const useAuthStore = defineStore('auth', () => {
     await refresh()
     return false
   }
-  async function verifyLocalCode(code) {
-    await apiClient.post('/v1/session/local-login/verify', { code })
+  async function verifyAccessCode(code) {
+    const response = await apiClient.post('/v1/session/local-login/verify', { code })
     clear()
     await refresh()
+    return response.data?.returnPath
   }
   async function logout(all = false) {
     generation++; currentRequest = null
@@ -74,5 +70,5 @@ export const useAuthStore = defineStore('auth', () => {
     window.location.assign('/api/v1/session/start?returnUrl=' + encodeURIComponent(returnUrl))
   }
   return { status, user, session, error, roles, permissions, isAuthenticated, isAdmin, userDisplayName,
-    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginForTesting, loginLocally, verifyLocalCode, logout, start }
+    userAvatarInitials, roleLabel, hasRole, hasPermission, refresh, clear, loginLocally, verifyAccessCode, logout, start }
 })

@@ -42,7 +42,7 @@ export const resources = [
       { label: 'Historial de resoluciones', to: submission + '/resoluciones' }],
     blocks: [...frozen, { title: 'Resolución vigente', api: '/submissions/:submissionId/academic-decisions/current' }],
     actions: [
-      { label: 'Retirar envío', api: '/submissions/:submissionId/processing-status', method: 'patch',
+      { label: 'Retirar envío', icon: 'remove', api: '/submissions/:submissionId/processing-status', method: 'patch',
         body: { processingStatus: 'withdrawn' }, when: openStatus, confirmation: 'El expediente permanecerá en el historial como retirado.' },
       { label: 'Completar tramitación', api: '/submissions/:submissionId/processing-status', method: 'patch',
         body: { processingStatus: 'completed' }, when: (row, context) => context.admin && openStatus(row),
@@ -75,7 +75,7 @@ export const resources = [
     blocks: frozen,
     actions: [
       { label: 'Guardar borrador', api: '/reviews/:reviewId', method: 'put', fields: fields.ReviewDraft, useRecord: true },
-      { label: 'Cambiar estado', api: '/reviews/:reviewId/status', method: 'patch', fields: fields.ReviewStatus },
+      { label: 'Cambiar estado', icon: 'edit', api: '/reviews/:reviewId/status', method: 'patch', fields: fields.ReviewStatus },
       { label: 'Finalizar dictamen', api: '/reviews/:reviewId/complete', method: 'post', fields: fields.CompleteReview, useRecord: true,
         confirmation: 'El dictamen quedará cerrado y solo podrá consultarse.' },
     ], rowWritable: (row, context) => !row.reviewedAt && context.snapshotProcessingStatus === 'in_process' },

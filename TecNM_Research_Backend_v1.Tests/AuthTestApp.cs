@@ -42,9 +42,9 @@ public sealed class FakeLoginControl : HttpMessageHandler
 }
 public sealed class AuthTestApp : WebApplicationFactory<Program>
 {
-    public bool EnableLoginControl { get; init; } = true;
-    public bool EnableLocalLogin { get; init; }
+    public bool ProvideLoginControlSettings { get; init; } = true;
     public string TestEnvironment { get; init; } = "Development";
+    public CapturedMail DefaultMail { get; } = new();
     public IResearchAuthMail? Mail { get; init; }
     public bool EnableStatusChanges { get; set; }
     public bool DisableRateLimit { get; set; } = true;
@@ -72,10 +72,9 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:DefaultConnection"] = Connection, ["AllowedHosts"] = "*",
-            ["ResearchLocalLogin:Enabled"] = EnableLocalLogin.ToString(),
             ["ResearchMail:Host"] = "smtp.example.invalid", ["ResearchMail:From"] = "research@example.invalid",
             ["ResearchWorkflow:EnableStatusChanges"] = EnableStatusChanges.ToString(),
-            ["LoginControl:Enabled"] = EnableLoginControl.ToString(), ["LoginControl:PortalUrl"] = "https://logincontrol.test/",
+            ["LoginControl:PortalUrl"] = ProvideLoginControlSettings ? "https://logincontrol.test/" : "",
             ["LoginControl:AuthorizeUrl"] = "https://logincontrol.test/api/modules/authorize",
             ["LoginControl:ExchangeUrl"] = "https://logincontrol.test/api/modules/exchange",
             ["LoginControl:ModuleId"] = "22222222-2222-4222-8222-222222222222", ["LoginControl:ApiKey"] = new string('a',64),
@@ -83,11 +82,8 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
         }));
         builder.ConfigureServices(services =>
         {
-            if (Mail is not null)
-            {
-                services.RemoveAll<IResearchAuthMail>();
-                services.AddSingleton<IResearchAuthMail>(Mail);
-            }
+            services.RemoveAll<IResearchAuthMail>();
+            services.AddSingleton<IResearchAuthMail>(Mail ?? DefaultMail);
             services.RemoveAll<TimeProvider>(); services.AddSingleton<TimeProvider>(Clock);
             services.AddHttpClient<LoginControlClient>().ConfigurePrimaryHttpMessageHandler(() => Central);
             // Los límites se verifican en pruebas específicas; evitar interferencia entre casos funcionales.
@@ -103,5 +99,17 @@ public sealed class AuthTestApp : WebApplicationFactory<Program>
     public async Task<T> Database<T>(Func<AppDbContext, Task<T>> action)
     {
         using var scope = Services.CreateScope(); return await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+}
+
+public sealed class CapturedMail : IResearchAuthMail
+{
+    public string Recipient { get; private set; } = "";
+    public string Body { get; private set; } = "";
+    public Task SendAsync(string recipient, string subject, string message, CancellationToken ct)
+    {
+        Recipient = recipient;
+        Body = message;
+        return Task.CompletedTask;
     }
 }

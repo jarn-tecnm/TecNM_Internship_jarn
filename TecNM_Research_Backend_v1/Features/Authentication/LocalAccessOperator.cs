@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using TecNM.Research.Data;
 using TecNM.Research.Entities;
 
@@ -17,8 +16,6 @@ public static class LocalAccessOperator
             throw new InvalidOperationException("Ejecuta el comando desde una terminal interactiva.");
         await using var scope = app.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
-        if (!services.GetRequiredService<IOptions<LocalLoginOptions>>().Value.Enabled)
-            throw new InvalidOperationException("Habilita ResearchLocalLogin:Enabled antes de configurar credenciales.");
         var db = services.GetRequiredService<AppDbContext>();
         var accounts = services.GetRequiredService<LocalAccounts>();
         var passwords = services.GetRequiredService<LocalPassword>();
@@ -29,7 +26,7 @@ public static class LocalAccessOperator
 
         var hash = await passwords.HashAsync(password, CancellationToken.None);
         await using var tx = await db.Database.BeginTransactionAsync();
-        await DevelopmentLoginSettings.LockAccountsAsync(db, CancellationToken.None);
+        await LocalAccounts.LockAccountsAsync(db, CancellationToken.None);
         var users = await accounts.ByEmail(email).OrderBy(u => u.Id).Take(2).ToListAsync();
         Users user;
         if (command == "--create-local-admin")
@@ -49,8 +46,8 @@ public static class LocalAccessOperator
         }
         else
         {
-            if (users.Count != 1 || !users[0].IsActive || (users[0].IdentityProvider == DevelopmentLoginSettings.IdentityProvider &&
-                 users[0].ExternalSubject == DevelopmentLoginSettings.BootstrapSubject))
+            if (users.Count != 1 || !users[0].IsActive || (users[0].IdentityProvider == LocalAccounts.IdentityProvider &&
+                 users[0].ExternalSubject == LocalAccounts.BootstrapSubject))
                 throw new InvalidOperationException("Se requiere una cuenta activa con ese correo único.");
             user = users[0];
         }

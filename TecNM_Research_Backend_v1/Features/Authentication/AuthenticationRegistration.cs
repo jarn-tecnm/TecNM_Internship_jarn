@@ -30,16 +30,9 @@ public static class AuthenticationRegistration
             throw new InvalidOperationException("Configura ResearchAccess:DataProtectionKeysPath para persistir las claves de cookies.");
         var protection = services.AddDataProtection().SetApplicationName("TecNM.Research");
         if (!string.IsNullOrWhiteSpace(keys)) protection.PersistKeysToFileSystem(new DirectoryInfo(keys));
-        var development = new DevelopmentLoginSettings(environment);
         var transport = new ResearchTransport(environment, Options.Create(local));
-        services.AddSingleton(development);
         services.AddSingleton(transport);
         services.AddOptions<ResearchMailOptions>().Bind(configuration.GetSection("ResearchMail"));
-        services.AddOptions<LocalLoginOptions>().Bind(configuration.GetSection("ResearchLocalLogin"))
-            .Validate(o => !o.Enabled || (!development.Enabled &&
-                (configuration.GetSection("ResearchMail").Get<ResearchMailOptions>()?.IsConfigured() ?? false)),
-                "ResearchLocalLogin requiere configurar ResearchMail y deshabilitar ResearchTestLogin.")
-            .ValidateOnStart();
         services.AddSingleton<LocalPassword>();
         services.AddScoped<LocalAccounts>();
         services.AddScoped<IResearchAuthMail, ResearchAuthMail>();
@@ -150,7 +143,7 @@ public static class SecurityProblems
             "invalid_credentials" => "Usuario o contraseña incorrectos.",
             "invalid_local_challenge" => "El código o enlace es incorrecto, venció o ya fue utilizado.",
             "account_switch_required" => "Cierra la sesión actual antes de cambiar de cuenta.",
-            "local_account_disabled" => "La cuenta de pruebas no está habilitada.",
+            "local_account_disabled" => "La cuenta no está habilitada.",
             "administrator_role_unavailable" => "Falta un rol administrator activo en la base de Investigación.",
             "csrf_invalid" => "La comprobación de seguridad de la solicitud no es válida.",
             "rate_limited" => "Demasiadas solicitudes. Inténtalo nuevamente en un minuto.",
