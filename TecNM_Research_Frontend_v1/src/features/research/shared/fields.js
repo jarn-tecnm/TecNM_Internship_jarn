@@ -1,7 +1,7 @@
 export const boolChoices = { true: 'Sí', false: 'No' }
 
 const catalogs = new Set([
-  'organizations', 'academic-programs', 'academic-fields', 'research-lines', 'degree-levels', 'academic-group-levels',
+  'organization-types', 'document-templates', 'organizations', 'academic-programs', 'academic-fields', 'research-lines', 'degree-levels', 'academic-group-levels',
   'currencies', 'researcher-roles', 'project-statuses', 'objective-statuses', 'milestone-statuses',
   'activity-statuses', 'budget-categories', 'funding-sources', 'output-types', 'committee-roles',
   'review-statuses', 'review-outcomes', 'academic-authorization-statuses', 'roles',

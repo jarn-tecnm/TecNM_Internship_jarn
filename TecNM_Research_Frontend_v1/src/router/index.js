@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { researchRoutes } from '@/features/research/resources'
+import { catalogRoutes, researchRoutes } from '@/features/research/resources'
 import { allows } from '@/features/research/shared/resources'
 
 const router = createRouter({
@@ -13,6 +13,7 @@ const router = createRouter({
     { path: '/forbidden', component: () => import('@/views/auth/AccessView.vue'), meta: { requiresAuth: true, title: 'Acceso no autorizado' } },
     { path: '/dashboard', component: () => import('@/views/auth/ResearchHomeView.vue'), meta: { requiresAuth: true, title: 'Investigación' } },
     ...researchRoutes,
+    ...catalogRoutes,
     { path: '/:pathMatch(.*)*', component: () => import('@/views/auth/NotFoundView.vue'), meta: { isPublic: true, title: 'Página no disponible' } },
   ],
   scrollBehavior: () => ({ top: 0 }),

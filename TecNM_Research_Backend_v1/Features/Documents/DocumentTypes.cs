@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Research.Common;
 using TecNM.Research.Data;
 using TecNM.Research.Entities;
+using TecNM.Research.Features.ReferenceData;
 
 namespace TecNM.Research.Features.Documents;
 
@@ -41,7 +42,7 @@ public class DocumentTypesUpdateRequest
 public sealed class DocumentTypesCreateRequest : DocumentTypesUpdateRequest { }
 public record DocumentTypesResponse(long Id, string Code, string Name, string? Description, long? TemplateId, string? TemplateName, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime CreatedAt, DateTime UpdatedAt, DateTime? DeletedAt);
 
-public class DocumentTypesService(AppDbContext db, ICurrentActor actor)
+public class DocumentTypesService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     private IQueryable<CDocumentTypes> Read(bool includeDeleted = false) => db.CDocumentTypes.AsNoTracking().Where(e => includeDeleted || e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
     private static readonly Expression<Func<CDocumentTypes, DocumentTypesResponse>> Projection = e => new DocumentTypesResponse(e.Id, e.Code, e.Name, e.Description, e.TemplateId, e.Template == null ? null : e.Template.Name, e.IsActive, e.IsVisible, e.DisplayOrder, e.Notes, e.CreatedAt, e.UpdatedAt, e.DeletedAt);
@@ -57,12 +58,14 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockTemplateAsync(request.TemplateId, ct);
+        await CatalogAudit.LockAsync(db, "document-types", ct);
         await ValidateAsync(request, null, ct);
         var e = new CDocumentTypes { IsActive = true, IsVisible = true };
         Apply(request, e);
         RecordActions.Created(e, actor.Id);
         db.CDocumentTypes.Add(e);
         await db.SaveChangesAsync(ct);
+        await AuditAsync(e, "create", null, ct);
         await transaction.CommitAsync(ct);
         return await GetAsync(e.Id, ct);
     }
@@ -70,11 +73,15 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await LockTemplateAsync(request.TemplateId, ct);
+        await CatalogAudit.LockAsync(db, "document-types", ct);
         var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct);
+        var before = CatalogAudit.Snapshot(db, e);
+        if (!string.Equals(request.Code.Trim(), e.Code, StringComparison.OrdinalIgnoreCase))
+            RequireOptionalType(e);
         await ValidateAsync(request, id, ct);
         Apply(request, e);
         RecordActions.Updated(e, actor.Id);
-        await db.SaveChangesAsync(ct);
+        await AuditAsync(e, "update", before, ct);
         await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
@@ -93,7 +100,9 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor)
     }
     private static void Apply(DocumentTypesUpdateRequest request, CDocumentTypes e)
     {
-        e.Code = RecordActions.Code(request.Code);
+        var code = RecordActions.Code(request.Code);
+        e.Code = string.Equals(code, ManagedCatalogs.AuthorizationDocumentCode, StringComparison.OrdinalIgnoreCase)
+            ? ManagedCatalogs.AuthorizationDocumentCode : code;
         e.Name = request.Name.Trim();
         e.Description = RecordActions.Clean(request.Description);
         e.DisplayOrder = request.DisplayOrder;
@@ -104,21 +113,58 @@ public class DocumentTypesService(AppDbContext db, ICurrentActor actor)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct);
-        await LockTemplateAsync(e.TemplateId, ct);
+        var templateId = e.TemplateId;
+        await LockTemplateAsync(templateId, ct);
+        await CatalogAudit.LockAsync(db, "document-types", ct);
         await db.Entry(e).ReloadAsync(ct);
-        if (e.DeletedAt != null) throw new ApiFault(404, "Tipo eliminado.");
+        if (db.Entry(e).State == EntityState.Detached || e.DeletedAt != null) throw new ApiFault(404, "Tipo eliminado.");
+        if (templateId != e.TemplateId) throw new ApiFault(409, "La plantilla cambió. Actualiza el registro e inténtalo de nuevo.");
+        if (!active) RequireOptionalType(e);
         if (active && e.TemplateId.HasValue && !await db.CDocumentTemplates.AnyAsync(t => t.Id == e.TemplateId.Value && t.IsCurrent && t.IsActive && t.DeletedAt == null, ct)) throw new ApiFault(409, "Asigna una plantilla activa y vigente antes de activar el tipo.");
+        var before = CatalogAudit.Snapshot(db, e);
         RecordActions.SetActive(e, active, actor.Id);
-        await db.SaveChangesAsync(ct);
+        await AuditAsync(e, active ? "activate" : "deactivate", before, ct);
         await transaction.CommitAsync(ct);
     }
-    public async Task VisibilityAsync(long id, bool visible, CancellationToken ct) { var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct); RecordActions.SetVisible(e, visible, actor.Id); await db.SaveChangesAsync(ct); }
+    public Task VisibilityAsync(long id, bool visible, CancellationToken ct) =>
+        ChangeAsync(id, "visibility", row => RecordActions.SetVisible(row, visible, actor.Id), ct);
+
     public async Task DeleteAsync(long id, CancellationToken ct)
     {
-        var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct);
-        if (await db.Documents.AnyAsync(d => d.DocumentTypeId == id && d.DeletedAt == null, ct) || await db.CallsDocumentRequirements.AnyAsync(r => r.DocumentTypeId == id && r.DeletedAt == null, ct)) throw new ApiFault(409, "El catálogo está relacionado con registros vigentes. Desactívalo en lugar de eliminarlo.");
-        RecordActions.Delete(e, actor.Id);
-        await db.SaveChangesAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "document-types", ct);
+        var row = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct);
+        RequireOptionalType(row);
+        if (await db.Documents.AnyAsync(d => d.DocumentTypeId == id && d.DeletedAt == null, ct) || await db.CallsDocumentRequirements.AnyAsync(r => r.DocumentTypeId == id && r.DeletedAt == null, ct))
+            throw new ApiFault(409, "El catálogo está relacionado con registros vigentes. Desactívalo en lugar de eliminarlo.");
+        var before = CatalogAudit.Snapshot(db, row);
+        RecordActions.Delete(row, actor.Id);
+        await AuditAsync(row, "delete", before, ct);
+        await tx.CommitAsync(ct);
     }
-    public async Task RestoreAsync(long id, CancellationToken ct) { var e = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct, true); if (e.DeletedAt == null) return; RecordActions.Restore(e, actor.Id); await db.SaveChangesAsync(ct); }
+
+    public Task RestoreAsync(long id, CancellationToken ct) =>
+        ChangeAsync(id, "restore", row => RecordActions.Restore(row, actor.Id), ct);
+
+    private async Task ChangeAsync(long id, string action, Action<CDocumentTypes> change, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "document-types", ct);
+        var restoring = action == "restore";
+        var row = await RecordActions.FindAsync<CDocumentTypes>(db, id, ct, restoring);
+        if (restoring && row.DeletedAt == null) return;
+        var before = CatalogAudit.Snapshot(db, row);
+        change(row);
+        await AuditAsync(row, action, before, ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private static void RequireOptionalType(CDocumentTypes row)
+    {
+        if (row.Code == ManagedCatalogs.AuthorizationDocumentCode)
+            throw new ApiFault(409, "El tipo documental de autorización académica debe permanecer disponible.");
+    }
+
+    private Task AuditAsync(CDocumentTypes row, string action, object? before, CancellationToken ct) =>
+        CatalogAudit.SaveAsync(db, row, actor.Id, http.HttpContext?.TraceIdentifier, action, before, ct);
 }

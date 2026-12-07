@@ -35,3 +35,5 @@ AGENTS.md del proyecto fue reemplazado para reflejar investigación, Vue 3 y Ver
 Los catálogos se inicializan; no se diseñan nuevos CRUD de ellos. Los CRUD existentes de tipos y plantillas quedan inventariados y no se eliminan. Las reglas propuestas están identificadas para revisión y no se presentan como decisiones ya tomadas. Consultar la evidencia específica de cada entrega. La integración real con LoginControl requiere validación en el entorno institucional.
 
 - [14. Referencias legibles y usuarios](14-Referencias-y-usuarios.md)
+
+- [15. Gestión de catálogos](15-Gestion-catalogos.md)

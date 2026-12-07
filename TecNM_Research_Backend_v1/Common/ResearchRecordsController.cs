@@ -134,7 +134,7 @@ public class ResearchRecordRequest
 
 public static class ResearchAudit
 {
-    public static void Add<T>(AppDbContext db, string action, long entityId, long? projectId, long? actorId, string? requestId)
+    public static void Add<T>(AppDbContext db, string action, long entityId, long? projectId, long? actorId, string? requestId, object? details = null)
         where T : class
     {
         var entity = db.Model.FindEntityType(typeof(T))!;
@@ -142,7 +142,7 @@ public static class ResearchAudit
         {
             ActorUserId = actorId, Action = action, EntityId = entityId, ProjectId = projectId,
             EntitySchema = entity.GetSchema()!, EntityTable = entity.GetTableName()!,
-            RequestId = requestId, OccurredAt = DateTime.UtcNow, Details = "{}"
+            RequestId = requestId, OccurredAt = DateTime.UtcNow, Details = details is null ? "{}" : System.Text.Json.JsonSerializer.Serialize(details, System.Text.Json.JsonSerializerOptions.Web)
         });
     }
 }

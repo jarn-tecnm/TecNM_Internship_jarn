@@ -55,6 +55,8 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
 
     private IQueryable<ReferenceOption> Catalog(string catalog, bool activeOnly, bool publicOnly, long? academicFieldId = null) => catalog switch
         {
+        "organization-types" => db.COrganizationTypes.Where(x => !activeOnly || x.IsActive && x.DeletedAt == null)
+            .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "organizations" => db.COrganizations.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "academic-programs" => db.CAcademicPrograms.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "academic-fields" => db.CAcademicFields.Where(x => (!activeOnly || x.IsActive && x.DeletedAt == null) && (!publicOnly || x.IsVisible)).Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
@@ -81,7 +83,7 @@ public sealed class ReferenceOptionsController(AppDbContext db, ResearchAccessPr
             .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         "document-types" => db.CDocumentTypes.Where(x => !activeOnly || x.IsActive && x.DeletedAt == null)
             .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
-        "document-templates" => db.CDocumentTemplates.Where(x => !activeOnly || x.IsActive && x.DeletedAt == null)
+        "document-templates" => db.CDocumentTemplates.Where(x => !activeOnly || x.IsCurrent && x.IsActive && x.DeletedAt == null)
             .Select(x => new ReferenceOption { Id = x.Id, Label = x.Name, Code = x.Code }),
         _ => throw new ApiFault(404, "Catálogo no disponible.")
     };

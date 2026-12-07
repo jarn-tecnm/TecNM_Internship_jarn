@@ -7,6 +7,11 @@ import { access, itemPath } from './shared/resources'
 const resources = [...people, ...projects, ...workflow, ...operations]
 export const byKey = Object.fromEntries(resources.map(config => [config.key, config]))
 
+export const catalogRoutes = ['/gestion/catalogos', '/gestion/catalogos/:catalog'].map(path => ({
+  path, component: () => import('./catalogs/CatalogsView.vue'),
+  meta: { requiresAuth: true, title: 'Catálogos', researchAccess: access.administration },
+}))
+
 const component = () => import('./shared/ResearchPage.vue')
 export const researchRoutes = resources.flatMap(config => {
   const base = config.public ? { isPublic: true } : { requiresAuth: true }
@@ -40,5 +45,6 @@ export const adminLinks = [
   { label: 'Comités', to: '/gestion/comites' },
   { label: 'Archivos', to: '/gestion/documentos' },
   { label: 'Plantillas', to: '/document-templates' },
+  { label: 'Catálogos', to: '/gestion/catalogos' },
   { label: 'Auditoría', to: '/gestion/auditoria' },
 ]

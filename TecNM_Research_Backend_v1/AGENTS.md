@@ -9,7 +9,7 @@ Sistema REST de proyectos de investigación. ASP.NET Core .NET 10, EF Core DB-fi
 - Mantener Entities/AppDbContext generados sin lógica manual. Extensiones de autenticación en Data/AppDbContext.Authentication.cs; las tablas técnicas de seguridad no requieren campos de presentación ni BaseEntity.
 - ICurrentActor solo procede de ResearchSession validada. DevelopmentActor no es un bypass.
 - Roles/permisos exactos desde DB. El usuario nuevo de LoginControl ingresa sin roles. La cuenta independiente de pruebas usa el rol administrator y los permisos activos.
-- No crear CRUDs de catálogos ni cargar usuarios demo en producción. Cambios SQL aditivos y explícitos, nunca al arrancar.
+- La gestión de catálogos se limita al alta, el cambio de nombre y la desactivación, con auditoría. No cargar usuarios demo en producción. Cambios SQL aditivos y explícitos, nunca al arrancar.
 - Mantener paginación, DTOs y reglas de dominio existentes; autorizar también recursos/descargas.
 - Probar con PostgreSQL aislado y proveedor simulado. Registrar evidencia real y límites; build no demuestra login funcional.
 

@@ -19,3 +19,7 @@ El inicio público está en `/convocatorias`. Después de iniciar sesión, `/das
 Las acciones de asignación de roles y registro de estados se habilitan respectivamente con `VITE_RESEARCH_MANAGE_ROLE_ASSIGNMENTS=true` y `VITE_RESEARCH_ENABLE_STATUS_CHANGES=true`. Configura las opciones correspondientes del backend, `ResearchAccess__ManageRoleAssignments` y `ResearchWorkflow__EnableStatusChanges`, en el mismo entorno. Vite lee sus valores al arrancar o compilar, por lo que requieren reiniciar el servidor de desarrollo o recompilar la aplicación.
 
 Para verificar dictámenes y resoluciones, usa un integrante asignado con `reviews.write` y una autoridad con rol `academic_authority`, permiso `academic.authorize` y ámbito sobre el proyecto. El administrador de pruebas cubre las operaciones administrativas. Los selectores de los directorios reservados a administración necesitan lecturas autorizadas adicionales para los flujos de cuentas investigadoras. La API controla la publicación de proyectos y productos mediante `ResearchPublication__Enabled`.
+
+## Gestión de catálogos
+
+Con una sesión de administrador, abre **Gestión → Catálogos**. Selecciona un catálogo para agregar registros, cambiar nombres y desactivar opciones. Para consultar la bitácora de esas operaciones, abre **Gestión → Auditoría**. Consulta las [reglas y endpoints de catálogos](../TecNM_Research_Backend_v1/Docs/Specs/15-Gestion-catalogos.md).

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TecNM.Research.Common;
 using TecNM.Research.Data;
 using TecNM.Research.Entities;
+using TecNM.Research.Features.ReferenceData;
 
 namespace TecNM.Research.Features.Calls;
 
@@ -41,7 +42,7 @@ public class CallTypesUpdateRequest
 public sealed class CallTypesCreateRequest : CallTypesUpdateRequest { }
 public record CallTypesResponse(long Id, string Code, string Name, string? Description, bool IsActive, bool IsVisible, int DisplayOrder, string? Notes, DateTime CreatedAt, DateTime UpdatedAt, DateTime? DeletedAt);
 
-public class CallTypesService(AppDbContext db, ICurrentActor actor)
+public class CallTypesService(AppDbContext db, ICurrentActor actor, IHttpContextAccessor http)
 {
     private IQueryable<CCallTypes> Read(bool includeDeleted = false) => db.CCallTypes.AsNoTracking().Where(e => includeDeleted || e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id);
 
@@ -65,21 +66,29 @@ public class CallTypesService(AppDbContext db, ICurrentActor actor)
     public Task<List<OptionResponse>> OptionsAsync(CancellationToken ct) => db.CCallTypes.AsNoTracking().Where(e => e.IsActive && e.IsVisible && e.DeletedAt == null).OrderBy(e => e.DisplayOrder).ThenBy(e => e.Id).Select(e => new OptionResponse(e.Id, e.Code, e.Name)).Take(200).ToListAsync(ct);
     public async Task<CallTypesResponse> CreateAsync(CallTypesCreateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "call-types", ct);
         await ValidateAsync(request, null, ct);
         var e = new CCallTypes { IsActive = true, IsVisible = true };
         Apply(request, e);
         RecordActions.Created(e, actor.Id);
         db.CCallTypes.Add(e);
         await db.SaveChangesAsync(ct);
+        await AuditAsync(e, "create", null, ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(e.Id, ct);
     }
     public async Task<CallTypesResponse> UpdateAsync(long id, CallTypesUpdateRequest request, CancellationToken ct)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "call-types", ct);
         var e = await RecordActions.FindAsync<CCallTypes>(db, id, ct);
+        var before = CatalogAudit.Snapshot(db, e);
         await ValidateAsync(request, id, ct);
         Apply(request, e);
         RecordActions.Updated(e, actor.Id);
-        await db.SaveChangesAsync(ct);
+        await AuditAsync(e, "update", before, ct);
+        await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
     private async Task ValidateAsync(CallTypesUpdateRequest request, long? id, CancellationToken ct)
@@ -98,14 +107,41 @@ public class CallTypesService(AppDbContext db, ICurrentActor actor)
         e.Notes = RecordActions.Clean(request.Notes);
         
     }
-    public async Task ActiveAsync(long id, bool active, CancellationToken ct) { var e = await RecordActions.FindAsync<CCallTypes>(db, id, ct); RecordActions.SetActive(e, active, actor.Id); await db.SaveChangesAsync(ct); }
-    public async Task VisibilityAsync(long id, bool visible, CancellationToken ct) { var e = await RecordActions.FindAsync<CCallTypes>(db, id, ct); RecordActions.SetVisible(e, visible, actor.Id); await db.SaveChangesAsync(ct); }
+    public Task ActiveAsync(long id, bool active, CancellationToken ct) =>
+        ChangeAsync(id, active ? "activate" : "deactivate", row => RecordActions.SetActive(row, active, actor.Id), ct);
+
+    public Task VisibilityAsync(long id, bool visible, CancellationToken ct) =>
+        ChangeAsync(id, "visibility", row => RecordActions.SetVisible(row, visible, actor.Id), ct);
+
     public async Task DeleteAsync(long id, CancellationToken ct)
     {
-        var e = await RecordActions.FindAsync<CCallTypes>(db, id, ct);
-        if (await db.CCalls.AnyAsync(c => c.CallTypeId == id && c.DeletedAt == null, ct)) throw new ApiFault(409, "El catálogo está relacionado con registros vigentes. Desactívalo en lugar de eliminarlo.");
-        RecordActions.Delete(e, actor.Id);
-        await db.SaveChangesAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "call-types", ct);
+        var row = await RecordActions.FindAsync<CCallTypes>(db, id, ct);
+        if (await db.CCalls.AnyAsync(c => c.CallTypeId == id && c.DeletedAt == null, ct))
+            throw new ApiFault(409, "El catálogo está relacionado con registros vigentes. Desactívalo en lugar de eliminarlo.");
+        var before = CatalogAudit.Snapshot(db, row);
+        RecordActions.Delete(row, actor.Id);
+        await AuditAsync(row, "delete", before, ct);
+        await tx.CommitAsync(ct);
     }
-    public async Task RestoreAsync(long id, CancellationToken ct) { var e = await RecordActions.FindAsync<CCallTypes>(db, id, ct, true); if (e.DeletedAt == null) return; RecordActions.Restore(e, actor.Id); await db.SaveChangesAsync(ct); }
+
+    public Task RestoreAsync(long id, CancellationToken ct) =>
+        ChangeAsync(id, "restore", row => RecordActions.Restore(row, actor.Id), ct);
+
+    private async Task ChangeAsync(long id, string action, Action<CCallTypes> change, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await CatalogAudit.LockAsync(db, "call-types", ct);
+        var restoring = action == "restore";
+        var row = await RecordActions.FindAsync<CCallTypes>(db, id, ct, restoring);
+        if (restoring && row.DeletedAt == null) return;
+        var before = CatalogAudit.Snapshot(db, row);
+        change(row);
+        await AuditAsync(row, action, before, ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private Task AuditAsync(CCallTypes row, string action, object? before, CancellationToken ct) =>
+        CatalogAudit.SaveAsync(db, row, actor.Id, http.HttpContext?.TraceIdentifier, action, before, ct);
 }

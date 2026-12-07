@@ -198,6 +198,99 @@ public sealed class ResearchModulesTests(AuthTestApp app) : IClassFixture<AuthTe
         await Verify(await Send(stranger, strangerToken, HttpMethod.Post, lines, body), HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task AdministratorManagesAllCatalogsAndKeepsAuditAndHistoricalLabels()
+    {
+        const string root = "/api/v1/catalogs";
+        app.Reset();
+        app.EnableStatusChanges = true;
+        using var browser = app.Browser();
+        await Verify(await browser.GetAsync(root), HttpStatusCode.Unauthorized);
+        await Login(browser);
+        await Verify(await browser.GetAsync(root), HttpStatusCode.Forbidden);
+        var token = (await browser.GetFromJsonAsync<JsonElement>("/api/v1/session/csrf")).GetProperty("requestToken").GetString()!;
+        await Verify(await Send(browser, token, HttpMethod.Post, root + "/document-types", new { Code = "denied", Name = "Denegado" }),
+            HttpStatusCode.Forbidden);
+
+        var inputs = await app.Database(async db =>
+        {
+            var user = await db.Users.SingleAsync(u => u.ExternalSubject == app.Central.User.Id.ToString("D"));
+            var role = await db.CRoles.SingleAsync(r => r.Code == "administrator");
+            db.UsersRoles.Add(new UsersRoles { UserId = user.Id, RoleId = role.Id, IsActive = true });
+            await db.SaveChangesAsync();
+            return new
+            {
+                UserId = user.Id,
+                AdministratorRoleId = role.Id,
+                OrganizationTypeId = await db.COrganizationTypes.OrderBy(o => o.Id).Select(o => o.Id).FirstAsync(),
+                OrganizationId = await db.COrganizations.OrderBy(o => o.Id).Select(o => o.Id).FirstAsync(),
+                FieldId = await db.CAcademicFields.OrderBy(o => o.Id).Select(o => o.Id).FirstAsync()
+            };
+        });
+
+        var catalogs = await browser.GetFromJsonAsync<JsonElement>(root);
+        Assert.Equal(24, catalogs.GetArrayLength());
+        var marker = Guid.NewGuid().ToString("N")[..10];
+        foreach (var metadata in catalogs.EnumerateArray())
+        {
+            var key = metadata.GetProperty("key").GetString()!;
+            var path = root + "/" + key;
+            await Verify(await browser.GetAsync(path), HttpStatusCode.OK);
+            var relatedId = key switch
+            {
+                "organizations" => inputs.OrganizationTypeId,
+                "academic-programs" => inputs.OrganizationId,
+                "research-lines" => inputs.FieldId,
+                _ => (long?)null
+            };
+            var code = key == "currencies" ? "ZQX" : "test-" + marker;
+            var name = "Nombre inicial " + marker;
+            var row = await Create(browser, token, path, new
+            {
+                Code = code, Name = name, RelatedId = relatedId, CountryCode = key == "organizations" ? "MX" : null
+            });
+            var id = row.GetProperty("id").GetInt64();
+            var recordPath = path + "/" + id;
+            if (key == "document-types")
+            {
+                await Verify(await Send(browser, token, HttpMethod.Put, recordPath + "/name", new { Name = "No cambia", Code = "invalid" }),
+                    HttpStatusCode.BadRequest);
+                await Verify(await Send(browser, token, HttpMethod.Post, path, new { Code = code.ToUpperInvariant(), Name = "Duplicado" }),
+                    HttpStatusCode.Conflict);
+            }
+            await Verify(await Send(browser, token, HttpMethod.Put, recordPath + "/name", new { Name = "Nombre corregido " + marker }),
+                HttpStatusCode.NoContent);
+            await Verify(await Send(browser, token, HttpMethod.Patch, recordPath + "/deactivate", new { }), HttpStatusCode.NoContent);
+            var inactive = await browser.GetFromJsonAsync<JsonElement>(path + "?isActive=false&search=" + code);
+            var result = Assert.Single(inactive.GetProperty("items").EnumerateArray());
+            Assert.Equal(id, result.GetProperty("id").GetInt64());
+            Assert.Equal(row.GetProperty("code").GetString(), result.GetProperty("code").GetString());
+            Assert.False(result.GetProperty("isActive").GetBoolean());
+            if (key != "document-types") continue;
+
+            await Verify(await Send(browser, token, HttpMethod.Patch, recordPath + "/deactivate", new { }), HttpStatusCode.NoContent);
+            var options = await browser.GetFromJsonAsync<JsonElement>("/api/v1/reference-data/document-types/options?search=" + code);
+            Assert.Empty(options.GetProperty("items").EnumerateArray());
+            var labels = await browser.GetFromJsonAsync<JsonElement>("/api/v1/reference-data/document-types/labels?ids=" + id);
+            Assert.Equal("Nombre corregido " + marker, labels[0].GetProperty("label").GetString());
+        }
+
+        await Verify(await Send(browser, token, HttpMethod.Post, root + "/research-lines", new { Code = "bad-parent", Name = "Línea", RelatedId = long.MaxValue }),
+            HttpStatusCode.BadRequest);
+        await Verify(await Send(browser, token, HttpMethod.Patch, $"{root}/roles/{inputs.AdministratorRoleId}/deactivate", new { }),
+            HttpStatusCode.Conflict);
+
+        var audit = await app.Database(db => db.AuditLogs.AsNoTracking().Where(log => log.ActorUserId == inputs.UserId)
+            .OrderBy(log => log.Id).ToListAsync());
+        Assert.Equal(24 * 3, audit.Count);
+        var fileAudit = audit.Where(log => log.EntitySchema == "files" && log.EntityTable == "c_document_types").ToArray();
+        Assert.Equal(new[] { "create", "rename", "deactivate" }, fileAudit.Select(log => log.Action));
+        using var detail = JsonDocument.Parse(fileAudit[1].Details);
+        Assert.Equal("Nombre inicial " + marker, detail.RootElement.GetProperty("before").GetProperty("name").GetString());
+        Assert.Equal("Nombre corregido " + marker, detail.RootElement.GetProperty("after").GetProperty("name").GetString());
+        Assert.All(fileAudit, log => Assert.False(string.IsNullOrEmpty(log.RequestId)));
+    }
+
     private static async Task Login(HttpClient browser)
     {
         var start = await browser.GetAsync("/api/v1/session/logincontrol?ticket=" + new string('1', 64));

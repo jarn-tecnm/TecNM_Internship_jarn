@@ -1,6 +1,6 @@
 # Inicialización de catálogos (especificación, no ejecutable)
 
-No se crean funcionalidades de administración de catálogos. Este archivo especifica el futuro `Docs/DataBase/seed_reference_data.sql`; no se escribe ni ejecuta SQL nuevo en esta fase. Separar inicialización idempotente de catálogos de los datos de demostración y del instalador destructivo.
+Para las operaciones de administración, consulta [Gestión de catálogos](15-Gestion-catalogos.md). Este archivo especifica el futuro `Docs/DataBase/seed_reference_data.sql`; no se escribe ni ejecuta SQL nuevo en esta fase. Separar inicialización idempotente de catálogos de los datos de demostración y del instalador destructivo.
 
 El SQL adjunto ya contiene inserts de catálogos mezclados con usuarios/proyectos/archivos ficticios. No copiar el bloque DO completo como seed productivo. Conservar códigos exactamente como aparecen; la normalización de códigos en API debe revisarse contra los valores minúsculos exigidos por triggers (academic_authority, academic_authorization, completed).
 
