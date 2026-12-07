@@ -9,14 +9,13 @@ export const byKey = Object.fromEntries(resources.map(config => [config.key, con
 
 export const catalogRoutes = ['/gestion/catalogos', '/gestion/catalogos/:catalog'].map(path => ({
   path, component: () => import('./catalogs/CatalogsView.vue'),
-  meta: { requiresAuth: true, title: 'Catálogos', researchAccess: access.administration },
+  meta: { title: 'Catálogos', researchAccess: access.administration },
 }))
 
 const component = () => import('./shared/ResearchPage.vue')
 export const researchRoutes = resources.flatMap(config => {
-  const base = config.public ? { isPublic: true } : { requiresAuth: true }
   function route(path, mode, permission) {
-    return { path, component, props: { config, mode }, meta: { ...base, title: config.title, researchAccess: permission } }
+    return { path, component, props: { config, mode }, meta: { isPublic: Boolean(config.public), title: config.title, researchAccess: permission } }
   }
   const routes = [route(config.path, 'list', config.listScope || config.scope)]
   if (config.record) routes.push(route(itemPath(config), 'detail', config.scope))

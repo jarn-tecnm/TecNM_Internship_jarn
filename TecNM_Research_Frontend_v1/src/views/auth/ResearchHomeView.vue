@@ -6,7 +6,8 @@ import { visibleLinks } from '@/features/research/shared/resources'
 import { useConfirm } from '@/composables/useConfirm'
 const auth = useAuthStore(), { confirm } = useConfirm()
 const error = ref(''), busy = ref(false)
-const shortcuts = computed(() => visibleLinks(workLinks, {}, auth))
+const pending = computed(() => auth.session && !auth.roles.length)
+const shortcuts = computed(() => pending.value ? [] : visibleLinks(workLinks, {}, auth))
 async function closeAll() {
   if (!await confirm({ title: 'Cerrar sesiones de Investigación', message: 'Se cerrarán tus sesiones de este módulo en todos los dispositivos. LoginControl y los otros módulos permanecerán abiertos.' })) return
   busy.value = true
@@ -26,7 +27,8 @@ async function closeAll() {
     <div class="tecnm-card"><div class="tecnm-card-body">
     <p>Bienvenido, {{ auth.userDisplayName }}.</p>
     <p v-if="error" class="tecnm-alert tecnm-alert-danger" role="alert">{{ error }}</p>
-    <p>Roles: {{ auth.roleLabel }}</p>
+    <p v-if="pending" role="status">Tu identidad fue verificada. Falta asignar tus permisos en Investigación.</p>
+    <p v-else>Roles: {{ auth.roleLabel }}</p>
     <p v-if="auth.session">Vencimiento absoluto: {{ new Date(auth.session.expiresAt).toLocaleString('es-MX') }}</p>
     <div class="research-actions">
       <router-link v-for="item in shortcuts" :key="item.to" class="tecnm-btn tecnm-btn-primary" :to="item.to">{{ item.label }}</router-link>

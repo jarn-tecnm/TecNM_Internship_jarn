@@ -7,28 +7,63 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', redirect: '/convocatorias' },
-    { path: '/auth/login', component: () => import('@/views/auth/AccessView.vue'), meta: { isPublic: true, title: 'Acceso institucional' } },
-    { path: '/auth/error', component: () => import('@/views/auth/AccessView.vue'), meta: { isPublic: true, title: 'No se pudo completar el acceso' } },
-    { path: '/auth/pending', component: () => import('@/views/auth/AccessView.vue'), meta: { requiresAuth: true, pending: true, title: 'Permisos pendientes' } },
-    { path: '/forbidden', component: () => import('@/views/auth/AccessView.vue'), meta: { requiresAuth: true, title: 'Acceso no autorizado' } },
-    { path: '/dashboard', component: () => import('@/views/auth/ResearchHomeView.vue'), meta: { requiresAuth: true, title: 'Investigación' } },
+    { path: '/auth/login', component: () => import('@/views/auth/AccessView.vue'), meta: { entry: true, title: 'Acceso a Investigación' } },
+    { path: '/auth/error', component: () => import('@/views/auth/AccessView.vue'), meta: { entry: true, title: 'No se pudo completar el acceso' } },
+    { path: '/auth/pending', redirect: '/dashboard' },
+    { path: '/forbidden', redirect: '/dashboard' },
+    { path: '/dashboard', component: () => import('@/views/auth/ResearchHomeView.vue'), meta: { title: 'Investigación' } },
     ...researchRoutes,
     ...catalogRoutes,
-    { path: '/:pathMatch(.*)*', component: () => import('@/views/auth/NotFoundView.vue'), meta: { isPublic: true, title: 'Página no disponible' } },
+    { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/views/auth/NotFoundView.vue'), meta: { title: 'Página no disponible' } },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })
+
+export const passwordResetHash = /^#restablecer=([0-9a-f]{32}\.[0-9a-f]{64})$/i
+
+export function returnAfterLogin(redirect) {
+  if (typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//') &&
+      !redirect.includes('\\')) {
+    const target = router.resolve(redirect)
+    if (target.matched.length && !target.meta.entry && target.name !== 'not-found') return target
+  }
+  return router.resolve('/dashboard')
+}
+
+function isOpen(to) {
+  return to.meta.entry || (to.meta.isPublic && !to.meta.researchAccess)
+}
+
+export function sessionRedirect(to, auth) {
+  if (isOpen(to)) return
+  if (!auth.isAuthenticated || auth.status === 'unavailable')
+    return { path: '/auth/login', query: { redirect: to.fullPath }, replace: true }
+  if (to.path !== '/dashboard' &&
+      (auth.status === 'pending_permissions' || !allows(auth, to.meta.researchAccess)))
+    return { path: '/dashboard', replace: true }
+}
+
 router.beforeEach(async to => {
-  if (!to.meta.requiresAuth) return true
+  if (isOpen(to)) return
   const auth = useAuthStore()
-  if (auth.status === 'unknown' || auth.status === 'unavailable') await auth.refresh()
-  if (auth.status === 'loading') await auth.refresh()
-  // La vista de acceso ofrece reintento sin convertir indisponibilidad en sesión inválida.
-  if (auth.status === 'unavailable') return { path: '/auth/login', query: { reason: 'unavailable', redirect: to.fullPath } }
-  if (!auth.isAuthenticated) return { path: '/auth/login', query: { redirect: to.fullPath } }
-  if (auth.status === 'pending_permissions' && !to.meta.pending) return '/auth/pending'
-  if (!allows(auth, to.meta.researchAccess)) return '/forbidden'
-  return true
+  await auth.refresh()
+  return sessionRedirect(to, auth)
 })
-router.afterEach(to => { document.title = `${to.meta.title || 'Investigación'} · TecNM Monclova` })
+
+router.afterEach(async (to, from, failure) => {
+  if (failure) return
+  document.title = `${to.meta.title || 'Investigación'} · TecNM Monclova`
+  if (!isOpen(to)) return
+
+  // Las vistas abiertas pueden mostrarse mientras la API confirma la sesión.
+  const auth = useAuthStore()
+  await auth.refresh()
+  if (router.currentRoute.value !== to || to.path !== '/auth/login') return
+
+  // El flujo de restablecimiento conserva su formulario al quitar el token de la URL.
+  if (passwordResetHash.test(to.hash) || (from.path === to.path && passwordResetHash.test(from.hash))) return
+
+  if (auth.status === 'authenticated' || auth.status === 'pending_permissions')
+    await router.replace(returnAfterLogin(to.query.redirect).fullPath)
+})
 export default router

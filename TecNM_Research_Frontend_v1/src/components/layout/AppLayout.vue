@@ -1,6 +1,7 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { sessionRedirect } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import ResearchNavigation from '@/features/research/ResearchNavigation.vue'
@@ -9,25 +10,35 @@ import ConfirmModal from '@/components/common/ConfirmModal.vue'
 const route = useRoute(), router = useRouter(), auth = useAuthStore()
 const expired = ref(false)
 let timer
+function scheduleCheck(session) {
+  clearTimeout(timer)
+  if (!session) return
+  const remaining = Math.min(Date.parse(session.expiresAt), Date.parse(session.idleExpiresAt)) - Date.now()
+  // Otras peticiones pueden haber renovado la actividad desde la última consulta.
+  if (remaining > 0) timer = setTimeout(check, remaining + 100)
+}
+watch(() => auth.session, scheduleCheck, { immediate: true })
+
 async function check() {
   if (document.visibilityState !== 'visible') return
+  const current = router.currentRoute.value
+  if (!current.matched.length || current.meta.entry) return
+  const hadSession = Boolean(auth.user)
   await auth.refresh()
-  clearTimeout(timer)
-  if (auth.session) {
-    const remaining = Math.min(Date.parse(auth.session.expiresAt), Date.parse(auth.session.idleExpiresAt)) - Date.now()
-    // Consultar al vencer la estimación: otras peticiones pueden haber renovado la actividad.
-    if (remaining > 0) timer = setTimeout(check, remaining + 100)
-  }
-  if (auth.status === 'anonymous' && route.meta.requiresAuth) await unauthorized()
+  if (router.currentRoute.value !== current) return
+  if (hadSession && auth.status === 'anonymous') expired.value = true
+  const destination = sessionRedirect(current, auth)
+  if (destination) await router.replace(destination)
 }
 async function unauthorized() {
-  clearTimeout(timer); auth.clear(); expired.value = true
-  if (route.meta.requiresAuth) await router.replace({ path: '/auth/login', query: { redirect: route.fullPath } })
+  auth.clear()
+  expired.value = true
+  const destination = sessionRedirect(route, auth)
+  if (destination) await router.replace(destination)
 }
 onMounted(() => {
   document.addEventListener('visibilitychange', check)
   window.addEventListener('research:unauthorized', unauthorized)
-  void check()
 })
 onUnmounted(() => { clearTimeout(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('research:unauthorized', unauthorized) })
 </script>
@@ -36,9 +47,9 @@ onUnmounted(() => { clearTimeout(timer); document.removeEventListener('visibilit
     <AppHeader />
     <ResearchNavigation />
     <main class="tecnm-main-content"><div class="tecnm-container">
-      <p v-if="expired && auth.status === 'anonymous'" class="tecnm-alert tecnm-alert-warning" role="status">Tu sesión de Investigación venció. Puedes volver a ingresar desde el portal.</p>
+      <p v-if="expired && auth.status === 'anonymous'" class="tecnm-alert tecnm-alert-warning" role="status">Tu sesión de Investigación venció. Vuelve a iniciar sesión.</p>
       <p v-if="auth.status === 'unavailable'" class="tecnm-alert tecnm-alert-warning" role="alert">{{ auth.error }}</p>
-      <router-view :key="route.path" v-if="route.meta.isPublic || (auth.user && ['loading', 'unavailable'].includes(auth.status)) || auth.status === 'authenticated' || (route.meta.pending && auth.status === 'pending_permissions')" />
+      <router-view :key="route.path" v-if="route.meta.entry || (route.meta.isPublic && !route.meta.researchAccess) || auth.user" />
       <p v-else role="status">Comprobando acceso…</p>
     </div></main>
     <AppFooter /><ConfirmModal />

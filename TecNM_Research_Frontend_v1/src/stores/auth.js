@@ -29,7 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
     status.value = 'loading'; error.value = ''
     currentRequest = (async () => {
       try {
-        const { data } = await apiClient.get('/v1/session/me')
+        const { data } = await apiClient.get('/v1/session/me', { timeout: 5000 })
         if (version !== generation) return
         if (user.value?.id !== data.user?.id) resetCsrf()
         user.value = data.user; session.value = data.session
@@ -37,7 +37,7 @@ export const useAuthStore = defineStore('auth', () => {
       } catch (cause) {
         if (version !== generation) return
         if (cause.response?.status === 401) clear()
-        else { status.value = 'unavailable'; error.value = 'No fue posible consultar la sesión. Inténtalo nuevamente.' }
+        else { status.value = 'unavailable'; error.value = 'No fue posible consultar la sesión. El servicio puede estar temporalmente fuera de línea.' }
       } finally { if (version === generation) currentRequest = null }
     })()
     return currentRequest

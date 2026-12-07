@@ -6,37 +6,37 @@ Aplica a `TecNM_Research_Frontend_v1`. El acceso institucional se realiza median
 
 | Ruta frontend | Función |
 | --- | --- |
-| /auth/login | Explicar acceso institucional; botón Continuar en LoginControl que navega a session/start. |
-| /auth/pending | Cuenta autenticada sin roles locales: nombre, mensaje y cierre local. No revelar catálogo de usuarios. |
-| /auth/error?reason=enum | Error con texto local saneado, reintento y regreso al portal. |
+| /auth/login | Formulario local disponible de inmediato. Ofrece LoginControl o el acceso de pruebas según las opciones del backend. |
+| /auth/pending | El callback institucional puede usar esta ruta para cuentas sin roles. Redirige a /dashboard, donde se informa que faltan permisos. |
+| /auth/error?reason=enum | Error con texto local saneado y acceso disponible según las opciones de la cuenta. |
 | /dashboard | Entrada interna si la sesión y permisos de la vista lo permiten. |
-| /forbidden | Usuario autenticado sin permiso para la acción. |
+| /forbidden | Los enlaces anteriores se redirigen a /dashboard. |
 
 El callback pertenece al backend y Nginx debe enviarlo a `/api`, nunca resolverlo como fallback de SPA. La URL registrada no apunta a LoginView.vue.
 
 ## Opciones de acceso y retorno
 
-- GET `/api/v1/session/options` devuelve `loginControlEnabled` y `testLoginEnabled`. Mostrar el botón institucional o el formulario de pruebas según el resultado. El formulario de pruebas recibe usuario y contraseña, envía POST `/api/v1/session/test-login` con CSRF y consulta `/session/me` tras el 204. Limpiar la contraseña al finalizar el intento.
-- Si no se pueden cargar las opciones, mostrar reintento. Si ambos modos están deshabilitados, informar que el inicio de sesión no está disponible.
+- GET `/api/v1/session/options` devuelve `loginControlEnabled` y `testLoginEnabled`. Mostrar el botón institucional y la sección de pruebas cuando se anuncien. El formulario de pruebas recibe usuario y contraseña, envía POST `/api/v1/session/test-login` con CSRF y consulta `/session/me` tras el 204. Limpiar la contraseña al finalizar el intento.
+- El formulario con correo y contraseña envía POST `/api/v1/session/local-login` aunque la consulta de opciones esté pendiente o falle. El backend decide si acepta el acceso y si solicita el código por correo.
 - En el ingreso institucional, la lista de retorno del servidor admite actualmente `/dashboard` y `/document-templates` como entradas principales. Para nuevas vistas, usar el destino de retorno que acepte el backend. Cuando la ruta no esté autorizada por esa lista, volver al inicio tras autenticar. Mantener la validación de destino interno y documentar cualquier ampliación con el backend.
 - `/session/me` devuelve `user` con roles y permisos, `session` con vencimientos y `accessStatus`. El texto del inicio debe distinguir el acceso de prueba cuando el origen pueda determinarse sin deducirlo de un rol.
 
 ## Store de sesión
 
-Estados: unknown, loading, anonymous, authenticated, pending_permissions, unavailable. Cargar GET me al iniciar una ruta protegida y al regresar a la pestaña visible, con deduplicación de solicitudes simultáneas. No mostrar contenido protegido mientras está unknown/loading. Cancelar/descartar respuestas antiguas al hacer logout o cambiar identidad.
+Estados: unknown, loading, anonymous, authenticated, pending_permissions, unavailable. Consultar GET me antes de entrar a una vista protegida, en segundo plano al entrar a una vista pública o al login y al regresar a la pestaña visible. Deduplicar solicitudes simultáneas y esperar la validación antes de montar la nueva vista protegida. Cancelar/descartar respuestas antiguas al hacer logout o cambiar identidad.
 
 Guardar usuario, roles y permisos en memoria; no authToken/authUser en sessionStorage/localStorage. El servidor es fuente de verdad. Eliminar la lógica heredada de `/v1/auth/login`, roles de residencias y permisos de respaldo. En una migración del frontend, borrar sus claves antiguas conocidas; ningún token antiguo autentica el esquema ResearchSession.
 
 apiClient usa `/api`, cookies same-origin y `X-CSRF-TOKEN` en POST/PUT/PATCH/DELETE. Obtener token por GET session/csrf, conservar solo en memoria, renovarlo después de autenticación o logout. No usar Authorization: Bearer con valores recuperados del navegador. Las navegaciones a start/callback son de página completa, no Axios.
 
-Los guards verifican sesión y permisos declarados por cada ruta; son experiencia de usuario, no barrera de seguridad. Sin rol: pending. Sin permiso con sesión: forbidden. No iniciar autorización automáticamente por cada llamada de un componente.
+Los guards verifican sesión y permisos declarados por cada ruta; son experiencia de usuario, no barrera de seguridad. Sin sesión: redirigir al login para las vistas protegidas. Con sesión y sin permiso: redirigir a /dashboard. Las vistas de consulta pública admiten visitantes. Una cuenta sin roles puede consultar las vistas públicas y ver el aviso de permisos pendientes en /dashboard.
 
 ## 401, 403 y fallos
 
 - 401 en me/API: invalidar estado en memoria, detener nuevas mutaciones y mostrar sesión vencida o navegar una sola vez a login. Guardar la ruta interna validada. Evitar bucles y múltiples ventanas.
 - 403: mantener sesión, mostrar falta de permisos; no iniciar login repetidamente.
 - 404 de recurso ajeno: mensaje de recurso no disponible sin afirmar su existencia.
-- 503/red: estado unavailable, reintento manual y sin borrar una sesión presuntamente válida. No presentar como contraseña incorrecta.
+- 503/red: estado unavailable y acceso al formulario de login. Una nueva navegación vuelve a consultar la sesión. Conservar la identidad en memoria hasta recibir una respuesta concluyente.
 - No reenviar automáticamente POST de negocio después del ingreso: puede haber sido procesado. Proteger texto no enviado con mecanismo de borrador aprobado para su módulo, sin guardar documentos/datos sensibles indiscriminadamente.
 
 ## Vencimiento y actividad
