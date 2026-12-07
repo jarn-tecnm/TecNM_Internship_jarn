@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using System.Net;
+using Swashbuckle.AspNetCore.SwaggerUI;
 
 // Common
 using TecNM.Research.Common;
@@ -86,7 +87,7 @@ app.Use(async (context, next) =>
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options => options.DocExpansion(DocExpansion.None));
 }
 app.UseAuthentication();
 app.UseRateLimiter();
